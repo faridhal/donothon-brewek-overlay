@@ -1,0 +1,206 @@
+@import url('https://fonts.cdnfonts.com/css/impact');
+
+/* Ubah warna & ukuran di sini, atau lewat query string (?color=&accent=&bg=&font=&size=&width=) */
+:root {
+  --text: #ffffff;
+  --muted: #d6d6d6;
+  --accent: #ffffff;
+  --panel: rgba(28, 28, 30, 0.88);
+  --track: rgba(255, 255, 255, 0.18);
+  --font: 'Impact', sans-serif;
+  --size: 96px;
+  --width: 420px;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  overflow: hidden;
+}
+
+/* Timer di tengah (horizontal) & menempel atas. Ukuran Browser Source yang pas dihitung oleh
+   generator URL di dashboard, jadi tidak ada ruang kosong berlebih. */
+body {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+}
+
+/* --- Timer: angka putih polos tanpa card --- */
+.timer-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  /* Ruang untuk glow, bayangan, dan animasi membesar (pulse/bounce) supaya tidak terpotong. */
+  padding: max(10px, calc(var(--size) * 0.2));
+  text-shadow: var(--shadow);
+}
+
+.timer-title {
+  margin-bottom: calc(var(--size) * 0.02);
+  font-size: calc(var(--size) * 0.24);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Clock dan event menempati sel grid yang sama: saat ada event, clock disembunyikan sementara.
+   Tinggi stage = yang paling tinggi dari keduanya, jadi alert tidak keluar dari area. */
+.stage {
+  display: grid;
+}
+
+.stage > .clock,
+.stage > .event {
+  grid-area: 1 / 1;
+}
+
+.clock {
+  display: flex;
+  align-items: flex-start;
+  transition: opacity 0.35s ease 0.25s, transform 0.35s ease 0.25s, filter 0.35s ease 0.25s;
+}
+
+.clock .group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.clock .num,
+.clock .colon {
+  font-size: var(--size);
+  font-weight: 700;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Poppins tidak punya digit lebar-tetap: tiap digit diberi kotak selebar digit terlebar
+   supaya posisi tidak goyang saat angka berganti. */
+.clock .num {
+  display: flex;
+}
+
+.clock .num span {
+  width: 0.665em;
+  text-align: center;
+}
+
+/* ?hours=3: siapkan ruang untuk jam 3 digit (>= 100 jam) supaya ukuran tetap. */
+.clock .num.hours {
+  min-width: calc(var(--hour-digits, 2) * 0.665em);
+  justify-content: flex-end;
+}
+
+.clock .colon {
+  padding: 0 0.02em;
+  transform: translateY(-0.05em);
+}
+
+.clock .cap {
+  font-size: calc(var(--size) * 0.15);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.clock.paused {
+  opacity: 0.6;
+}
+
+.event {
+  /* Lebar mengikuti clock (tidak ikut melebarkan), tinggi ikut dihitung. */
+  width: 0;
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  pointer-events: none;
+}
+
+.stage.alerting .clock {
+  opacity: 0;
+  transform: scale(0.85);
+  filter: blur(6px);
+  transition-delay: 0s;
+}
+
+.stage.alerting .event {
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.3s ease 0.25s, transform 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 0.25s;
+}
+
+.ev-plus {
+  font-size: calc(var(--size) * 0.7);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.stage.alerting .ev-plus {
+  animation: pulse 1.2s ease-in-out 0.6s infinite;
+}
+
+.ev-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: calc(var(--size) * 0.24);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ev-kind {
+  font-size: calc(var(--size) * 0.15);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+.status {
+  margin-top: calc(var(--size) * 0.04);
+  font-size: calc(var(--size) * 0.15);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* --- Alert donasi / bonus kartu --- */
+.ev-kind .rarity {
+  color: var(--rarity, var(--accent));
+  text-shadow: 0 0 calc(var(--size) * 0.12) var(--rarity, transparent), var(--shadow);
+}
+
+.event.bonus .ev-plus {
+  color: var(--rarity, var(--text));
+  text-shadow: 0 0 calc(var(--size) * 0.18) var(--rarity, transparent), var(--shadow);
+}
+
+.ev-tag {
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0 0.4em;
+  border: 2px solid currentColor;
+  border-radius: 0.3em;
+  font-size: 0.85em;
+}

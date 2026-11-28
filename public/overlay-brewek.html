@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Donothon Brewek</title>
+  <link rel="stylesheet" href="css/brewek.css">
+</head>
+<body>
+  <div class="bw-root" id="root">
+    <div class="bw-glow"></div>
+    <div class="bw-rays"></div>
+    <div class="bw-charge"></div>
+    <div class="bw-streaks" id="streaks"></div>
+    <div class="bw-header">
+      <div class="bw-name" id="name"></div>
+      <div class="bw-sub" id="sub"></div>
+    </div>
+
+    <div class="pack" id="pack">
+      <div class="pack-part pack-top"></div>
+      <div class="pack-part pack-body">
+        <div class="pack-label">
+          <svg class="pack-star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4l12.6 28.4 30.9 3.1-23.2 20.6 6.7 30.4L50 70.9 23 86.5l6.7-30.4L6.5 35.5l30.9-3.1z"/></svg>
+          <div class="pack-logo" id="packLogo">BREWEK</div>
+          <div class="pack-mini">BOOSTER PACK</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="card">
+      <div class="card-inner">
+        <div class="card-face card-back"></div>
+        <div class="card-face card-front">
+          <div class="card-rarity" id="cardRarity"></div>
+          <div class="card-art" id="cardArt"></div>
+          <div class="card-bonus"><b id="cardBonus"></b><small id="cardBonusLabel">BONUS WAKTU</small></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bw-callout" id="callout"></div>
+    <div class="bw-summary" id="summary">
+      <div class="sum-label">Total bonus</div>
+      <div class="sum-total" id="sumTotal"></div>
+      <div class="sum-cards" id="sumCards"></div>
+    </div>
+    <div class="bw-land" id="land"></div>
+    <!-- Opening: sekali per event, sebelum pack pertama -->
+    <div class="bw-opening" id="opening">
+      <div class="op-rays"></div>
+      <div class="op-line op-l1" id="opL1"></div>
+      <div class="op-line op-l2" id="opL2"></div>
+      <div class="op-sub" id="opSub"></div>
+    </div>
+    <div class="bw-ring" id="ring"></div>
+    <div class="bw-ring" id="ring2"></div>
+    <div class="bw-flash" id="flash"></div>
+    <div id="particles"></div>
+  </div>
+
+  <script src="js/ws-client.js"></script>
+  <script>
+    // Query: ?scale=1 &sound=0 &volume=0.6 &packA=%23ff4d6d &packB=%237a2cff &font=Bangers
+    const q = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const root = $('root');
+    if (q.get('scale')) document.documentElement.style.setProperty('--scale', Number(q.get('scale')) || 1);
+    if (q.get('packA')) document.documentElement.style.setProperty('--pack-a', q.get('packA'));
+    if (q.get('packB')) document.documentElement.style.setProperty('--pack-b', q.get('packB'));
+    if (q.get('font')) Donothon.setFont(q.get('font'));
+
+    const STAR_SVG = '<svg viewBox="0 0 100 100"><path d="M50 4l12.6 28.4 30.9 3.1-23.2 20.6 6.7 30.4L50 70.9 23 86.5l6.7-30.4L6.5 35.5l30.9-3.1z"/></svg>';
+    const GEM_SVG = '<svg viewBox="0 0 100 100"><path d="M22 10h56l18 26-46 56L4 36z M22 10l10 26h36l10-26 M4 36h92 M32 36l18 56 18-56" stroke="rgba(0,0,0,.35)" stroke-width="3"/></svg>';
+    const CROWN_SVG = '<svg viewBox="0 0 100 100"><path d="M8 30l22 20 20-34 20 34 22-20-10 54H18z"/><rect x="18" y="86" width="64" height="8" rx="3"/></svg>';
+
+    // --- Suara (WebAudio, disintesis, tanpa file) -----------------------------
+    const SOUND = q.get('sound') !== '0';
+    const VOLUME = Math.min(1, Math.max(0, Number(q.get('volume') ?? 0.6)));
+    let ctx = null;
+    let master = null; // volume utama → compressor → speaker
+    let bus = null;    // satu bus per event, supaya bisa dibungkam saat di-skip
+    let verb = null;   // reverb (gema ruangan besar) untuk suara megah
+    let impulse = null;
+
+    function audio() {
+      if (!SOUND) return null;
+      try {
+        if (!ctx) {
+          ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -16;
+          comp.knee.value = 12;
+          comp.ratio.value = 6;
+          master = ctx.createGain();
+          master.gain.value = VOLUME;
+          master.connect(comp).connect(ctx.destination);
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+        if (!bus) {
+          bus = ctx.createGain();
+          bus.connect(master);
+          if (!impulse) {
+            const len = Math.floor(ctx.sampleRate * 2.8);
+            impulse = ctx.createBuffer(2, len, ctx.sampleRate);
+            for (let ch = 0; ch < 2; ch++) {
+              const data = impulse.getChannelData(ch);
+              for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+            }
+          }
+          verb = ctx.createConvolver();
+          verb.buffer = impulse;
+          verb.connect(bus);
+        }
+        return ctx;
+      } catch {
+        return null;
+      }
+    }
+
+    // Matikan semua suara event yang sedang berbunyi (skip / event selesai).
+    function silence() {
+      if (!bus) return;
+      const old = bus;
+      old.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      setTimeout(() => old.disconnect(), 500);
+      bus = null;
+      verb = null;
+    }
+
+    // Sambungkan node ke bus, plus kirim sebagian ke reverb.
+    function out(node, wet = 0) {
+      node.connect(bus);
+      if (wet > 0) {
+        const send = ctx.createGain();
+        send.gain.value = wet;
+        node.connect(send).connect(verb);
+      }
+    }
+
+    function tone(freq, dur, { type = 'sine', gain = 0.3, delay = 0, slide = 0, attack = 0.02, wet = 0, detune = 0 } = {}) {
+      const a = audio();
+      if (!a) return;
+      const t = a.currentTime + delay;
+      const o = a.createOscillator();
+      const g = a.createGain();
+      o.type = type;
+      o.detune.value = detune;
+      o.frequency.setValueAtTime(freq, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g);
+      out(g, wet);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    }
+
+    function noise(dur, { gain = 0.25, delay = 0, hp = 1200, wet = 0, curve = 1 } = {}) {
+      const a = audio();
+      if (!a) return;
+      const t = a.currentTime + delay;
+      const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, curve);
+      const src = a.createBufferSource();
+      const f = a.createBiquadFilter();
+      const g = a.createGain();
+      src.buffer = buf;
+      f.type = 'highpass';
+      f.frequency.value = hp;
+      g.gain.value = gain;
+      src.connect(f).connect(g);
+      out(g, wet);
+      src.start(t);
+    }
+
+    // Drum / timpani: sine yang nadanya jatuh cepat.
+    function kick(delay = 0, gain = 0.7, from = 150, to = 40, dur = 0.35, wet = 0.15) {
+      tone(from, dur, { type: 'sine', gain, delay, slide: to / from, attack: 0.005, wet });
+    }
+
+    // Brass sintetis: dua sawtooth sedikit fals + lowpass yang "membuka".
+    function brass(freq, dur, delay, gain) {
+      const a = audio();
+      if (!a) return;
+      const t = a.currentTime + delay;
+      const lp = a.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 2;
+      lp.frequency.setValueAtTime(400, t);
+      lp.frequency.exponentialRampToValueAtTime(3400, t + 0.12);
+      lp.frequency.exponentialRampToValueAtTime(1500, t + dur);
+      const g = a.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + 0.06);
+      g.gain.setValueAtTime(gain, t + dur * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.35);
+      for (const det of [-9, 8]) {
+        const o = a.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = freq;
+        o.detune.value = det;
+        o.connect(lp);
+        o.start(t);
+        o.stop(t + dur + 0.4);
+      }
+      lp.connect(g);
+      out(g, 0.45);
+    }
+
+    // Synth "bernyanyi": 2 sawtooth + vibrato, disaring formant vokal supaya mirip suara orang.
+    const FORMANTS = { a: [800, 1200], e: [450, 1900], i: [320, 2300], o: [480, 850], u: [350, 750], y: [320, 2300] };
+    function voice(freq, dur, delay, { gain = 0.2, vowel = 'a' } = {}) {
+      const a = audio();
+      if (!a) return;
+      const t = a.currentTime + delay;
+      const env = a.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.exponentialRampToValueAtTime(gain, t + 0.035);
+      env.gain.setValueAtTime(gain, t + Math.max(0.05, dur - 0.07));
+      env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.06);
+      const lfo = a.createOscillator();
+      const depth = a.createGain();
+      lfo.frequency.value = 5.6;
+      depth.gain.setValueAtTime(0, t);
+      depth.gain.linearRampToValueAtTime(freq * 0.012, t + Math.min(0.25, dur)); // vibrato masuk pelan
+      lfo.connect(depth);
+      const mix = a.createGain();
+      for (const det of [-6, 7]) {
+        const o = a.createOscillator();
+        o.type = 'sawtooth';
+        o.detune.value = det;
+        o.frequency.setValueAtTime(freq * 0.96, t); // "scoop" kecil khas penyanyi
+        o.frequency.exponentialRampToValueAtTime(freq, t + 0.06);
+        depth.connect(o.frequency);
+        o.connect(mix);
+        o.start(t);
+        o.stop(t + dur + 0.1);
+      }
+      const [f1, f2] = FORMANTS[vowel] || FORMANTS.a;
+      for (const [fq, q, g] of [[f1, 6, 1], [f2, 8, 0.55], [2900, 6, 0.18]]) {
+        const bp = a.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = fq;
+        bp.Q.value = q;
+        const bg = a.createGain();
+        bg.gain.value = g * 2.2;
+        mix.connect(bp).connect(bg).connect(env);
+      }
+      out(env, 0.3);
+      lfo.start(t);
+      lfo.stop(t + dur + 0.1);
+    }
+
+    function clap(delay, gain = 0.18) {
+      noise(0.09, { gain, delay, hp: 1400, wet: 0.2 });
+      noise(0.06, { gain: gain * 0.7, delay: delay + 0.012, hp: 1800 });
+    }
+
+    const sfx = {
+      drop() { kick(0, 0.6, 160, 50, 0.3); },
+
+      // Jingle opening: melodi mengikuti suku kata teks (lihat openingScore), timbre sesuai preset.
+      opening(notes, preset, endSec) {
+        if (preset === 'none' || !audio()) return;
+        notes.forEach((n) => {
+          if (preset === 'arcade') {
+            tone(n.freq, n.dur * 0.9, { type: 'square', gain: 0.09, delay: n.at });
+            tone(n.freq * 2, 0.05, { type: 'square', gain: 0.04, delay: n.at });
+          } else if (preset === 'fanfare') {
+            brass(n.freq / 2, n.dur * 0.85, n.at, 0.06);
+            brass(n.freq * 0.75, n.dur * 0.85, n.at, 0.04);
+          } else {
+            voice(n.freq, n.dur * 0.92, n.at, { vowel: n.vowel, gain: n.last ? 0.24 : 0.2 });
+            tone(n.freq / 2, 0.18, { type: 'triangle', gain: 0.07, delay: n.at }); // petikan pengiring
+          }
+          if (n.line === 1 && n.beat % 2 === 1) clap(n.at, preset === 'arcade' ? 0.08 : 0.16);
+          if (n.first) kick(n.at, 0.55, 140, 45, 0.3, 0.15);
+          if (n.last && n.line === 1) {
+            kick(n.at, 0.9, 120, 32, 0.6, 0.3);
+            noise(1.4, { gain: 0.2, delay: n.at, hp: 3000, wet: 0.6, curve: 2 });
+          }
+        });
+        if (preset === 'arcade') [1047, 1319, 1568, 2093].forEach((fq, i) => tone(fq, 0.12, { type: 'square', gain: 0.05, delay: endSec + i * 0.06 }));
+      },
+
+      // Build-up menegangkan: noise riser + synth yang naik + drum yang makin rapat.
+      buildup(sec) {
+        const a = audio();
+        if (!a || sec < 0.4) return;
+        const t0 = a.currentTime;
+
+        const len = Math.floor(a.sampleRate * sec);
+        const buf = a.createBuffer(1, len, a.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        const src = a.createBufferSource();
+        src.buffer = buf;
+        const bp = a.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 1.4;
+        bp.frequency.setValueAtTime(350, t0);
+        bp.frequency.exponentialRampToValueAtTime(7500, t0 + sec);
+        const ng = a.createGain();
+        ng.gain.setValueAtTime(0.0001, t0);
+        ng.gain.exponentialRampToValueAtTime(0.4, t0 + sec * 0.97);
+        ng.gain.linearRampToValueAtTime(0, t0 + sec);
+        src.connect(bp).connect(ng);
+        out(ng, 0.3);
+        src.start(t0);
+        src.stop(t0 + sec);
+
+        for (const det of [-14, 10]) {
+          const o = a.createOscillator();
+          o.type = 'sawtooth';
+          o.detune.value = det;
+          o.frequency.setValueAtTime(98, t0);
+          o.frequency.exponentialRampToValueAtTime(392, t0 + sec);
+          const lp = a.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(300, t0);
+          lp.frequency.exponentialRampToValueAtTime(3800, t0 + sec);
+          const g = a.createGain();
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(0.11, t0 + sec * 0.97);
+          g.gain.linearRampToValueAtTime(0, t0 + sec);
+          o.connect(lp).connect(g);
+          out(g, 0.25);
+          o.start(t0);
+          o.stop(t0 + sec + 0.05);
+        }
+
+        // Ketukan drum: jarak 0,5 s → 0,07 s, ditambah snare roll di paruh akhir.
+        let t = 0;
+        while (t < sec - 0.06) {
+          const p = t / sec;
+          kick(t, 0.35 + p * 0.5, 140, 45, 0.25, 0.1);
+          if (p > 0.5) noise(0.07, { gain: 0.06 + p * 0.16, delay: t, hp: 2600 });
+          t += 0.5 - 0.43 * Math.pow(p, 0.7);
+        }
+      },
+
+      tear() {
+        noise(0.45, { gain: 0.35, hp: 1800 });
+        noise(0.25, { gain: 0.3, hp: 900, delay: 0.3 });
+        kick(0, 0.9, 120, 32, 0.6, 0.3);
+      },
+
+      reveal(fx) {
+        kick(0, 0.7, 130, 35, 0.5, 0.3);
+        if (fx === 3) return sfx.epic();
+        const base = [523, 659, 784, 1047];
+        const notes = fx === 2 ? [...base, 1319, 1568] : fx === 1 ? base : base.slice(0, 3);
+        notes.forEach((f, i) => tone(f, 0.6, { type: 'triangle', gain: 0.22, delay: i * 0.07, wet: 0.35 }));
+        noise(fx >= 1 ? 1.2 : 0.6, { gain: 0.1 + fx * 0.06, hp: 4000, wet: 0.4, curve: 2 });
+        if (fx === 2) {
+          tone(80, 1, { type: 'sawtooth', gain: 0.22, slide: 0.6 });
+          [1568, 2093, 2637].forEach((f, i) => tone(f, 0.5, { gain: 0.07, delay: 0.45 + i * 0.08, wet: 0.7 }));
+        }
+      },
+
+      // Rarity tertinggi: hantaman + crash + fanfare brass C → F → G → C, timpani roll, kilau & paduan suara.
+      epic() {
+        kick(0, 1, 110, 28, 1.4, 0.4);
+        noise(3, { gain: 0.32, hp: 2500, wet: 0.6, curve: 2.2 });
+        const chords = [
+          [0, [130.8, 196, 261.6, 329.6, 392]],
+          [0.75, [174.6, 220, 261.6, 349.2, 440]],
+          [1.25, [196, 246.9, 293.7, 392, 493.9]],
+          [1.75, [261.6, 329.6, 392, 523.3, 659.3, 784]],
+        ];
+        chords.forEach(([when, notes], k) => {
+          const last = k === chords.length - 1;
+          notes.forEach((f) => brass(f, last ? 2.6 : 0.55, when, last ? 0.065 : 0.055));
+          kick(when, last ? 1 : 0.55, 90, 30, last ? 1.2 : 0.6, 0.35);
+        });
+        for (let t = 1.3; t < 1.74; t += 0.045) kick(t, 0.2 + (t - 1.3) * 0.6, 85, 60, 0.18, 0.2);
+        noise(2.6, { gain: 0.24, hp: 3000, delay: 1.75, wet: 0.7, curve: 2 });
+        [1568, 2093, 2637, 3136, 4186].forEach((f, i) => tone(f, 0.7, { gain: 0.08, delay: 1.85 + i * 0.08, wet: 0.8 }));
+        [523.3, 659.3, 784, 1046.5].forEach((f) => tone(f, 3.2, { gain: 0.05, delay: 1.75, attack: 0.5, wet: 0.9 }));
+      },
+
+      total() { [784, 988, 1175].forEach((f, i) => tone(f, 0.35, { type: 'square', gain: 0.08, delay: i * 0.09 })); },
+    };
+
+    // --- Efek ------------------------------------------------------------------
+    function restart(el, cls) {
+      el.classList.remove(cls);
+      void el.offsetWidth; // paksa reflow supaya animasi bisa diulang
+      el.classList.add(cls);
+    }
+
+    function burst(color, count) {
+      const box = $('particles');
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = Math.random() < 0.4 ? 'particle star' : 'particle';
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 140 + Math.random() * 150; // tetap di dalam stage 640×740
+        p.style.setProperty('--x', `${Math.cos(ang) * dist}px`);
+        p.style.setProperty('--y', `${Math.sin(ang) * dist}px`);
+        p.style.setProperty('--r', `${Math.random() * 720 - 360}deg`);
+        p.style.setProperty('--s', `${6 + Math.random() * 12}px`);
+        p.style.setProperty('--d', `${700 + Math.random() * 700}ms`);
+        p.style.setProperty('--c', Math.random() < 0.3 ? '#ffffff' : color);
+        box.append(p);
+        setTimeout(() => p.remove(), 1600);
+      }
+    }
+
+    function artFor(card) {
+      if (card.image) {
+        const img = document.createElement('img');
+        img.src = card.image;
+        img.alt = '';
+        return img;
+      }
+      const span = document.createElement('span');
+      span.innerHTML = card.fx >= 2 ? CROWN_SVG : card.fx === 1 ? GEM_SVG : STAR_SVG;
+      return span.firstChild;
+    }
+
+    // --- Opening -------------------------------------------------------------------
+    // Hitung suku kata (perkiraan bahasa Inggris) untuk ritme nyanyian & sorotan kata.
+    function syllables(word) {
+      let w = word.toLowerCase().replace(/[^a-z]/g, '');
+      if (!w) return [];
+      w = w.replace(/([^aeiouytd])ed$/, '$1d').replace(/([^aeiou])e$/, '$1');
+      const groups = w.match(/[aeiouy]+/g) || ['a'];
+      return groups.map((g) => (g[0] === 'y' && g.length > 1 ? g[1] : g[0]));
+    }
+
+    // Melodi: baris 1 naik (bertanya), baris 2 nada ejekan sol-mi (G E A G E), suku kata terakhir ditahan.
+    const RISE = [523.3, 523.3, 587.3, 659.3, 784];
+    const TAUNT = [784, 659.3, 880, 784, 659.3];
+    function openingScore(lines, durMs) {
+      const sylls = lines.map((words) => words.map((w) => syllables(w)));
+      const count = sylls.flat(2).length || 1;
+      const start = 0.25;
+      const span = Math.max(0.6, durMs / 1000 - start - 0.9); // sisa ~0,9 s: kata terakhir tampil dulu sebelum keluar
+      const unit = span / (count + lines.length + 0.5);
+      const notes = [];
+      const wordAt = [];
+      let at = start;
+      let beat = 0;
+      sylls.forEach((words, li) => {
+        const flat = words.map((ws) => (ws.length ? ws : ['a'])).flat();
+        const n = flat.length;
+        let k = 0;
+        words.forEach((ws, wi) => {
+          wordAt.push({ line: li, word: wi, at });
+          (ws.length ? ws : ['a']).forEach((vowel) => {
+            const last = k === n - 1;
+            const freq = li === 0
+              ? RISE[Math.min(RISE.length - 1, Math.round((k / Math.max(1, n - 1)) * (RISE.length - 1)))]
+              : TAUNT[(((TAUNT.length - n + k) % TAUNT.length) + TAUNT.length) % TAUNT.length];
+            const dur = last ? unit * 2 : unit;
+            notes.push({ at, dur, freq, vowel, line: li, beat, first: k === 0, last });
+            at += dur;
+            beat += 1;
+            k += 1;
+          });
+        });
+        if (li === 0) at += unit * 0.5;
+      });
+      return { notes, wordAt, end: at };
+    }
+
+    let openingAudio = null;
+    function stopOpeningAudio() {
+      if (openingAudio) {
+        openingAudio.pause();
+        openingAudio = null;
+      }
+    }
+
+    function fillOpening(ev, lines) {
+      const op = ev.opening || {};
+      [$('opL1'), $('opL2')].forEach((el, li) => {
+        const words = lines[li] || [];
+        el.replaceChildren(...words.map((w, wi) => {
+          const span = document.createElement('span');
+          span.className = 'w' + (wi === words.length - 1 ? (li === 0 ? ' gold' : ' bad') : '');
+          span.textContent = w;
+          return span;
+        }));
+        el.hidden = !words.length;
+      });
+      $('opSub').textContent = String(op.subtitle || '')
+        .replace(/\{name\}/g, ev.name)
+        .replace(/\{packs\}/g, ev.cards.length);
+    }
+
+    function playOpening(ev, dur, late) {
+      const op = ev.opening || {};
+      const lines = String(op.text || 'WILL I GET LUCKY?|OR WILL I GET WRECKED?').split('|').slice(0, 2)
+        .map((l) => l.trim().split(/\s+/).filter(Boolean)).filter((l) => l.length);
+      fillOpening(ev, lines);
+      const score = openingScore(lines, dur);
+      const el = $('opening');
+      root.style.setProperty('--op', dur + 'ms');
+      root.style.setProperty('--op-late', late + 'ms');
+      root.className = 'bw-root active opening';
+      fire(el, 'bw-opening', 'go');
+      const words = [$('opL1'), $('opL2')].map((l) => [...l.children]);
+      const all = words.flat();
+      // File audio sendiri: sorotan kata dibagi rata, bukan mengikuti melodi synth.
+      const useFile = Boolean(op.soundFile) && SOUND;
+      score.wordAt.forEach((w, idx) => {
+        const at = useFile ? 250 + (idx / (all.length || 1)) * (dur - 900) : w.at * 1000;
+        const span = words[w.line][w.word];
+        if (at - late < -150) { span.classList.add('on'); return; }
+        timers.push(setTimeout(() => {
+          all.forEach((x) => x.classList.remove('cur'));
+          span.classList.add('on', 'cur');
+          if (w.word === 0 && w.line === 1) {
+            restart($('opL2'), 'slam');
+            restart(root, 'shake');
+          }
+          if (span.classList.contains('bad')) {
+            restart(root, 'shake-big');
+            fire($('flash'), 'bw-flash', 'go-sm');
+          }
+          if (span.classList.contains('gold')) burst('#ffd84d', 26);
+        }, Math.max(0, at - late)));
+      });
+      if (late < 300) {
+        restart(root, 'shake');
+        fire($('flash'), 'bw-flash', 'go-sm');
+        if (useFile) {
+          openingAudio = new Audio(op.soundFile);
+          openingAudio.volume = VOLUME;
+          openingAudio.currentTime = late / 1000;
+          openingAudio.play().catch(() => {});
+        } else {
+          const lateSec = late / 1000;
+          sfx.opening(score.notes.map((n) => ({ ...n, at: n.at - lateSec })).filter((n) => n.at >= 0), op.sound || 'sing', score.end - lateSec);
+        }
+      }
+      timers.push(setTimeout(() => el.classList.add('out'), Math.max(0, dur - 380 - late)));
+    }
+
+    // --- Timeline ----------------------------------------------------------------
+    // Rumus waktu sama dengan server (src/brewek.js): kartu ke-i terbuka di
+    // i*(intro+buildup+tear+reveal) + intro + buildup + tear, bonus masuk ke timer di detik yang sama.
+    let timers = [];
+    let playingId = null;
+
+    function at(ms, fn) {
+      timers.push(setTimeout(fn, Math.max(0, ms)));
+    }
+
+    function stop() {
+      timers.forEach(clearTimeout);
+      timers = [];
+      playingId = null;
+      silence();
+      stopOpeningAudio();
+      $('opening').className = 'bw-opening';
+      $('land').className = 'bw-land';
+      root.className = 'bw-root';
+      $('pack').className = 'pack';
+      $('card').className = 'card';
+      $('flash').className = 'bw-flash';
+      $('ring').className = 'bw-ring';
+      $('ring2').className = 'bw-ring';
+      $('streaks').replaceChildren();
+      $('summary').classList.remove('go');
+      $('callout').classList.remove('go');
+    }
+
+    // Ganti animasi elemen satu-satunya (tidak tumpuk dengan kelas animasi sebelumnya).
+    function fire(el, base, cls) {
+      el.className = base;
+      void el.offsetWidth;
+      el.classList.add(cls);
+    }
+
+    // Garis cahaya yang tersedot ke tengah pack selama build-up.
+    function streak() {
+      const s = document.createElement('div');
+      s.className = 'streak';
+      s.style.setProperty('--a', `${Math.random() * 360}deg`);
+      s.style.setProperty('--from', `${-(200 + Math.random() * 90)}px`);
+      s.style.setProperty('--d', `${380 + Math.random() * 260}ms`);
+      $('streaks').append(s);
+      setTimeout(() => s.remove(), 700);
+    }
+
+    function setPackLook(ev) {
+      const pack = $('pack');
+      $('packLogo').textContent = ev.packLabel || 'BREWEK';
+      if (ev.packImage) pack.style.setProperty('--pack-img', `url("${ev.packImage}")`);
+      else pack.style.removeProperty('--pack-img');
+      pack.classList.toggle('custom', Boolean(ev.packImage));
+    }
+
+    function play(ev) {
+      stop();
+      playingId = ev.id;
+      const d = ev.durations;
+      const bu = d.buildup || 0;
+      const n = ev.cards.length;
+      const step = d.intro + bu + d.tear + d.reveal;
+      const op = d.opening || 0; // opening sekali di awal event, bukan per pack
+      const elapsed = Math.max(0, (ev.serverNow || ev.startedAt) - ev.startedAt);
+      const total = op + n * step + d.summary;
+      if (elapsed >= total) return;
+
+      const style = document.documentElement.style;
+      style.setProperty('--intro', `${d.intro}ms`);
+      style.setProperty('--buildup', `${bu}ms`);
+      style.setProperty('--tear', `${d.tear}ms`);
+
+      $('name').textContent = ev.name;
+      const sub = (i) => {
+        $('sub').innerHTML = '';
+        $('sub').append(n > 1 ? `Buka pack ${i + 1}/${n}` : 'Buka booster pack');
+        if (ev.dryRun) {
+          const t = document.createElement('span');
+          t.className = 'tag';
+          t.textContent = 'TEST';
+          $('sub').append(t);
+        }
+      };
+
+      // Overlay dibuka di tengah event: lewati pack yang sudah selesai.
+      const firstPack = Math.min(n, Math.max(0, Math.floor((elapsed - op) / step)));
+      const rel = (ms) => ms - elapsed;
+
+      root.classList.add('active');
+      setPackLook(ev);
+      if (op > 0 && elapsed < op - 200) playOpening(ev, op, elapsed);
+
+      for (let i = firstPack; i < n; i++) {
+        const c = ev.cards[i];
+        const t0 = op + i * step;
+        const buildAt = t0 + d.intro;
+        const tearAt = buildAt + bu;
+        const revealAt = tearAt + d.tear;
+
+        // 1) Pack masuk
+        at(rel(t0), () => {
+          sub(i);
+          root.className = 'bw-root active';
+          root.style.setProperty('--rarity', c.color);
+          $('card').className = 'card';
+          $('cardRarity').textContent = c.name;
+          $('cardBonus').textContent = ev.dryRun ? '★' : Donothon.formatAdded(c.bonusSec);
+          $('cardBonusLabel').textContent = ev.dryRun ? 'TEST' : 'BONUS WAKTU';
+          $('cardArt').replaceChildren(artFor(c));
+          $('opening').className = 'bw-opening';
+          fire($('pack'), 'pack', 'enter'); // reset kelas pack sebelumnya (opened) supaya pack 2, 3, … utuh
+          // Pack jatuh dari atas: mendarat di ~38% durasi intro (lihat @keyframes packDrop).
+          at(d.intro * 0.38, () => {
+            sfx.drop();
+            fire($('land'), 'bw-land', 'go');
+            restart(root, 'shake');
+          });
+        });
+
+        // 2) Build-up: pack bergetar makin kencang, cahaya membesar, musik menegangkan
+        if (bu > 0) {
+          at(rel(buildAt), () => {
+            $('pack').className = 'pack charging';
+            root.classList.add('charging');
+            const late = Math.max(0, elapsed - buildAt);
+            root.style.setProperty('--late', `${Math.min(late, bu)}ms`); // overlay dibuka di tengah build-up
+            if (late < 300) sfx.buildup((bu - late) / 1000);
+          });
+          at(rel(buildAt + bu * 0.6), () => root.classList.add('rumble'));
+          for (let s = 0; s < bu - 250; s += 140 - 90 * (s / bu)) if (rel(buildAt + s) >= 0) at(rel(buildAt + s), streak);
+        }
+
+        // 3) Sobek: guncangan + kilatan kecil, kartu mulai keluar
+        at(rel(tearAt), () => {
+          root.classList.remove('charging', 'rumble');
+          $('pack').className = 'pack tearing';
+          $('card').className = 'card rise';
+          restart(root, 'shake');
+          fire($('flash'), 'bw-flash', 'go-sm');
+          sfx.tear();
+          if (c.fx >= 1) at(d.tear * 0.5, () => $('card').classList.add('teaser'));
+        });
+
+        // 4) Kartu terbuka: flash besar + cincin warna rarity
+        at(rel(revealAt), () => {
+          $('pack').className = 'pack opened';
+          $('card').className = 'card show';
+          at(140, () => $('card').classList.add('flipped'));
+          root.classList.remove('shake');
+          root.classList.add('revealed', `fx${c.fx}`);
+          if (c.fx === 3) root.classList.add('fx2');
+          fire($('flash'), 'bw-flash', c.fx === 3 ? 'go-big' : 'go');
+          fire($('ring'), 'bw-ring', 'go');
+          if (c.fx >= 2) fire($('ring2'), 'bw-ring', 'go2');
+          burst(c.color, [24, 48, 90, 120][c.fx] || 24);
+          sfx.reveal(c.fx);
+          if (c.fx >= 2) {
+            restart(root, c.fx === 3 ? 'shake-big' : 'shake');
+            $('callout').textContent = `${c.name}!${c.fx === 3 ? '!' : ''}`;
+            restart($('callout'), 'go');
+            at(500, () => burst(c.color, 60));
+          }
+          if (c.fx === 3) {
+            at(1000, () => burst('#ffffff', 50));
+            at(1750, () => { burst(c.color, 90); fire($('ring'), 'bw-ring', 'go'); });
+          }
+        });
+
+        at(rel(t0 + step - 450), () => {
+          $('card').className = 'card flipped leave';
+          root.classList.remove('revealed');
+        });
+      }
+
+      // Ringkasan semua kartu dari donasi ini.
+      if (d.summary > 0) {
+        at(rel(op + n * step), () => {
+          root.className = 'bw-root active';
+          $('pack').className = 'pack';
+          $('card').className = 'card';
+          const sum = ev.cards.reduce((s, c) => s + c.bonusSec, 0);
+          $('sumTotal').textContent = ev.dryRun ? 'TEST' : Donothon.formatAdded(sum);
+          $('sumCards').replaceChildren(...ev.cards.map((c, i) => {
+            const m = document.createElement('div');
+            m.className = 'mini';
+            m.style.setProperty('--rarity', c.color);
+            m.style.setProperty('--i', i);
+            const label = document.createElement('span');
+            label.textContent = c.name;
+            const val = document.createElement('b');
+            val.textContent = ev.dryRun ? '★' : Donothon.formatAdded(c.bonusSec);
+            m.append(label, val);
+            return m;
+          }));
+          $('sub').textContent = `${n} pack dibuka`;
+          $('summary').classList.add('go');
+          sfx.total();
+        });
+      }
+
+      at(rel(total), stop);
+    }
+
+    // --- Mode preview (iframe di generator URL dashboard) -------------------------
+    // Animasi contoh hanya diputar di iframe ini, tidak menyentuh timer / antrean server.
+    const PREVIEW = window.parent !== window && q.get('preview') === '1';
+    if (PREVIEW) {
+      window.addEventListener('message', (e) => {
+        if (e.origin !== location.origin || !e.data || e.data.type !== 'demo') return;
+        const now = Date.now();
+        play({ ...e.data.ev, id: `demo-${now}`, startedAt: now, serverNow: now });
+      });
+    }
+
+    Donothon.connect({
+      brewek(ev) { if (!PREVIEW || !playingId || !String(playingId).startsWith('demo-')) play(ev); },
+      'brewek-end'(e) {
+        if (e.skipped && e.id === playingId) stop();
+      },
+    });
+  </script>
+</body>
+</html>

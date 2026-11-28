@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Donothon Timer</title>
+  <link rel="stylesheet" href="css/overlay.css">
+</head>
+<body>
+  <div class="timer-wrap">
+    <div class="timer-title" id="title" hidden></div>
+    <div class="stage" id="stage">
+      <div class="clock" id="clock">
+        <div class="group"><div class="num hours" id="h"><span>0</span><span>0</span></div><div class="cap" id="capH">Jam</div></div>
+        <div class="colon">:</div>
+        <div class="group"><div class="num" id="m"><span>0</span><span>0</span></div><div class="cap" id="capM">Menit</div></div>
+        <div class="colon">:</div>
+        <div class="group"><div class="num" id="s"><span>0</span><span>0</span></div><div class="cap" id="capS">Detik</div></div>
+      </div>
+      <div class="event" id="event">
+        <div class="ev-plus" id="evPlus"></div>
+        <div class="ev-name" id="evName"></div>
+        <div class="ev-kind" id="evKind"></div>
+      </div>
+    </div>
+    <div class="status" id="status" hidden></div>
+  </div>
+
+  <script src="js/ws-client.js"></script>
+  <script>
+    // Query: ?color= &accent= &font= &size= &label= &caps=JAM,MENIT,DETIK &alerts=0 &bonus=0 &alertMs=5000 &hours=3
+    const q = Donothon.applyQueryStyle();
+    const PREVIEW = window.parent !== window && q.get('preview') === '1';
+    if (Number(q.get('hours')) > 2) document.documentElement.style.setProperty('--hour-digits', Math.min(4, Number(q.get('hours'))));
+    const ALERT_MS = Number(q.get('alertMs')) || 5000;
+    const BONUS_MS = Number(q.get('bonusMs')) || 3000;
+    const SWAP_MS = 600;
+    const $ = (id) => document.getElementById(id);
+
+    if (q.has('caps')) {
+      const caps = q.get('caps').split(',');
+      ['capH', 'capM', 'capS'].forEach((id, i) => {
+        $(id).textContent = caps[i] || '';
+        $(id).hidden = !caps[i];
+      });
+    }
+
+    function setTitle(text) {
+      const value = q.has('label') ? q.get('label') : text;
+      $('title').textContent = value || '';
+      $('title').hidden = !value;
+    }
+
+    // Satu <span> per digit supaya angka tidak goyang (Poppins bukan font monospace).
+    function setDigits(el, text) {
+      while (el.children.length < text.length) el.append(document.createElement('span'));
+      while (el.children.length > text.length) el.lastChild.remove();
+      [...text].forEach((d, i) => {
+        if (el.children[i].textContent !== d) el.children[i].textContent = d;
+      });
+    }
+
+    let current = null;
+    function render() {
+      if (current) {
+        const ms = Donothon.remainingMs(current);
+        const [h, m, s] = Donothon.splitTime(ms);
+        setDigits($('h'), h);
+        setDigits($('m'), m);
+        setDigits($('s'), s);
+        const ended = ms <= 0 && !current.running;
+        $('clock').classList.toggle('paused', !current.running && !ended);
+        const status = ended ? (current.remainingMs <= 0 && current.endAt ? 'SELESAI' : '') : current.running ? '' : 'PAUSE';
+        $('status').textContent = status;
+        $('status').hidden = !status;
+      }
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+
+    // Alert diantrikan supaya tampil satu per satu.
+    const queue = [];
+    let showing = false;
+
+    function fill(a) {
+      const ev = $('event');
+      const kind = $('evKind');
+      ev.classList.toggle('bonus', a.kind === 'bonus');
+      ev.style.removeProperty('--rarity');
+      kind.textContent = '';
+      $('evName').textContent = a.author;
+
+      if (a.kind === 'bonus') {
+        ev.style.setProperty('--rarity', a.rarity.color);
+        $('evPlus').textContent = a.seconds ? Donothon.formatAdded(a.seconds) : '★';
+        const r = document.createElement('span');
+        r.className = 'rarity';
+        r.textContent = `${a.rarity.name} card`;
+        kind.append(r);
+      } else {
+        $('evPlus').textContent = a.seconds ? Donothon.formatAdded(a.seconds) : '♥';
+        const parts = [a.amountIDR ? Donothon.formatRupiah(a.amountIDR) : `${a.amount} ${a.currency}`];
+        if (a.packs) parts.push(`${a.packs} pack`);
+        kind.append(parts.join(' · '));
+      }
+      if (a.test) {
+        const t = document.createElement('span');
+        t.className = 'ev-tag';
+        t.textContent = 'TEST';
+        kind.append(t);
+      }
+    }
+
+    function showNext() {
+      if (showing || !queue.length) return;
+      showing = true;
+      const a = queue.shift();
+      fill(a);
+      $('stage').classList.add('alerting');
+      setTimeout(() => {
+        $('stage').classList.remove('alerting');
+        setTimeout(() => {
+          showing = false;
+          showNext();
+        }, SWAP_MS);
+      }, a.kind === 'bonus' ? BONUS_MS : ALERT_MS);
+    }
+
+    // --- Mode preview (iframe di generator URL dashboard) -------------------------
+    // Ukuran terbesar yang mungkin: alert terpanjang + status PAUSE/SELESAI ikut dihitung.
+    function measure() {
+      const wrap = document.querySelector('.timer-wrap');
+      const ev = $('event');
+      const st = $('status');
+      const saved = { ev: ev.innerHTML, evCls: ev.className, evStyle: ev.getAttribute('style'), st: st.textContent, stHidden: st.hidden };
+      if (!showing) fill({ kind: 'donation', author: 'Nama Donatur', seconds: 36000, amountIDR: 1000000, packs: 5, test: true });
+      st.textContent = 'SELESAI';
+      st.hidden = false;
+      const size = { w: Math.ceil(wrap.offsetWidth / 2) * 2, h: Math.ceil(wrap.offsetHeight / 2) * 2 };
+      if (!showing) {
+        ev.innerHTML = saved.ev;
+        ev.className = saved.evCls;
+        if (saved.evStyle === null) ev.removeAttribute('style'); else ev.setAttribute('style', saved.evStyle);
+      }
+      st.textContent = saved.st;
+      st.hidden = saved.stHidden;
+      return size;
+    }
+    function postSize() {
+      if (PREVIEW) window.parent.postMessage({ type: 'overlay-size', overlay: 'timer', ...measure() }, location.origin);
+    }
+    if (PREVIEW) {
+      document.fonts.ready.then(postSize);
+      setTimeout(postSize, 1500);
+      window.addEventListener('message', (e) => {
+        if (e.origin !== location.origin || !e.data) return;
+        if (e.data.type === 'demo-alert') {
+          queue.push(e.data.kind === 'bonus'
+            ? { kind: 'bonus', author: 'Penonton Tes', seconds: 300, rarity: { name: 'Rare', color: '#3fa9ff' } }
+            : { kind: 'donation', author: 'Penonton Tes', seconds: 1200, amountIDR: 20000, packs: 1 });
+          showNext();
+        }
+        if (e.data.type === 'measure') postSize();
+      });
+    }
+
+    Donothon.connect({
+      state(s) { current = s; },
+      config(c) { setTitle(c.title); setTimeout(postSize, 50); },
+      alert(a) {
+        if (q.get('alerts') === '0') return;
+        if (a.kind === 'bonus' && q.get('bonus') === '0') return;
+        queue.push(a);
+        showNext();
+      },
+    });
+  </script>
+</body>
+</html>
