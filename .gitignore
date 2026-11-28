@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Build output (DonothonBrewek.exe beserta .env/config/data di sampingnya)
+dist/
+
+# Data runtime: state timer, riwayat, email donatur, upload gambar/audio, log webhook
+data/
+*.log
+
+# Pengaturan lokal & rahasia (token webhook ada di config.json)
+config.json
+.env
+.env.*
+!.env.example
+
+# Atomic write sementara (src/util.js)
+*.tmp
+
+# Claude Code (pengaturan lokal)
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# Arsip / backup
+*.7z
+*.zip
+*.rar

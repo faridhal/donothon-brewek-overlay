@@ -1,0 +1,32 @@
+{
+  "name": "donothon-brewek-app",
+  "version": "1.0.0",
+  "description": "Overlay donothon Sociabuzz: timer bertambah tiap donate + event Brewek (buka booster pack) untuk bonus waktu",
+  "main": "server.js",
+  "bin": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test \"test/**/*.test.js\"",
+    "build:exe": "pkg . --output dist/DonothonBrewek.exe"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  },
+  "pkg": {
+    "assets": [
+      "public/**/*"
+    ],
+    "targets": [
+      "node22-win-x64"
+    ],
+    "outputPath": "dist"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^6.25.0"
+  }
+}
