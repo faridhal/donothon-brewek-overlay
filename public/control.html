@@ -1,0 +1,1543 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Donothon Brewek · Dashboard</title>
+  <script>document.documentElement.dataset.theme = localStorage.getItem('db-theme') || 'light';</script>
+  <style>
+    :root {
+      --bg: #f5f6f8; --panel: #fff; --panel-2: #f8f9fb; --line: #e6e8ec; --text: #15171c; --muted: #6b7082;
+      --accent: #2f6bff; --accent-soft: #eaf0ff; --accent-text: #fff;
+      --ok: #16a05a; --ok-soft: #e4f6ec; --warn: #b8770f; --warn-soft: #fff3df; --bad: #e5484d; --bad-soft: #fdecec;
+      --input: #fff; --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .06);
+      --radius: 14px;
+    }
+    [data-theme=dark] {
+      --bg: #0f1015; --panel: #181a21; --panel-2: #1e2029; --line: #2a2d38; --text: #e9eaf0; --muted: #9195a8;
+      --accent: #5b8cff; --accent-soft: rgba(91, 140, 255, .14); --ok: #3ccf8e; --ok-soft: rgba(60, 207, 142, .13);
+      --warn: #ffb547; --warn-soft: rgba(255, 181, 71, .12); --bad: #ff5d6c; --bad-soft: rgba(255, 93, 108, .13);
+      --input: #12131a; --shadow: none;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; }
+    body { background: var(--bg); color: var(--text); font: 14px/1.45 ui-sans-serif, system-ui, 'Segoe UI', sans-serif; }
+    a { color: var(--accent); text-decoration: none; }
+    svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* --- Layout --- */
+    .app { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
+    .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 4px; padding: 20px 14px; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 18px; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+    .brand .logo { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: linear-gradient(140deg, #ff4d6d, #7a2cff); color: #fff; font-size: 16px; }
+    .nav-label { padding: 14px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .nav a, .side-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 9px; color: var(--text); font: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
+    .nav a:hover, .side-btn:hover { background: var(--panel-2); }
+    .nav a.active { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+    .nav a .count { margin-left: auto; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--panel-2); color: var(--muted); }
+    .nav a.active .count { background: rgba(255, 255, 255, .22); color: #fff; }
+    .side-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+
+    .main { min-width: 0; display: flex; flex-direction: column; }
+    .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 28px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+    .topbar .crumb { font-weight: 600; }
+    .topbar .spacer { flex: 1; }
+    .page { padding: 24px 28px 48px; max-width: 1280px; width: 100%; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+    .page-head h1 { margin: 2px 0 0; font-size: 28px; letter-spacing: -.02em; }
+    .page-head p { margin: 4px 0 0; color: var(--muted); max-width: 720px; }
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    .grid { display: grid; gap: 16px; }
+    .g-2-1 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+    .g-1-1 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    /* --- Card --- */
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+    .card-h { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .card-h h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 15px; font-weight: 650; }
+    .card-h .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .card-b { padding: 16px 18px; }
+    .card-b.flush { padding: 0; }
+    .card-f { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .card.danger-zone { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
+
+    /* --- Stat bar --- */
+    .statbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); width: fit-content; max-width: 100%; margin-bottom: 20px; }
+    .statbar .st { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; }
+    .statbar .st + .st { border-left: 1px solid var(--line); border-radius: 0; }
+    .statbar .st b { font-size: 17px; font-variant-numeric: tabular-nums; }
+    .statbar .st span { color: var(--muted); font-size: 13px; }
+    .statbar .st svg { color: var(--muted); }
+
+    /* --- Controls --- */
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row + .row { margin-top: 10px; }
+    .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 14px; }
+    .form label, .field { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+    .form .full { grid-column: 1 / -1; }
+    button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; cursor: pointer; font: inherit; font-weight: 500; white-space: nowrap; }
+    button:hover, .btn:hover { border-color: color-mix(in srgb, var(--muted) 60%, var(--line)); }
+    button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+    button.primary:hover { filter: brightness(1.06); }
+    button.danger { color: var(--bad); }
+    button.danger.solid { background: var(--bad); border-color: var(--bad); color: #fff; }
+    button.ghost { border-color: transparent; background: none; }
+    button.small, .btn.small { padding: 4px 9px; font-size: 12.5px; border-radius: 8px; }
+    button svg.i { width: 15px; height: 15px; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+    .seg button { border: 0; border-radius: 0; }
+    .seg button + button { border-left: 1px solid var(--line); }
+    input, select, textarea { background: var(--input); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; font: inherit; min-width: 0; width: 100%; }
+    input:focus, select:focus { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+    input[type=color] { padding: 2px; width: 46px; height: 34px; flex: none; }
+    input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+    input[type=range] { padding: 0; accent-color: var(--accent); }
+    input[type=file] { padding: 5px; font-size: 12.5px; }
+    label.check { display: flex; flex-direction: row; align-items: center; gap: 9px; color: var(--text); font-size: 14px; font-weight: 400; cursor: pointer; }
+    .inline { display: flex; gap: 8px; align-items: center; }
+
+    /* --- Table --- */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 14px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 500; font-size: 12.5px; background: var(--panel-2); white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .rarity-tbl td, .rarity-tbl th { padding: 8px 10px; }
+    tr.detail td { background: var(--panel-2); padding: 0; }
+    .detail-list { padding: 8px 14px 12px 48px; font-size: 13px; }
+    .detail-list div { display: flex; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+    .detail-list div:last-child { border-bottom: 0; }
+
+    /* --- Misc --- */
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+    .pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .8; }
+    .pill.plain::before { display: none; }
+    .pill.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+    .pill.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+    .pill.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+    .pill.info { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .err { color: var(--bad); font-size: 12.5px; white-space: pre-wrap; }
+    .err:empty { display: none; }
+    .note { border-radius: 10px; padding: 10px 12px; font-size: 13px; background: var(--accent-soft); color: var(--text); }
+    .note b { color: var(--accent); }
+    .warnbox { border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 9px 12px; font-size: 13px; margin-bottom: 12px; }
+    .chip { display: inline-block; padding: 1px 7px; margin: 2px 3px 0 0; border-radius: 5px; font-size: 11px; font-weight: 700; color: #111; }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 13px; font-weight: 700; color: #fff; }
+    .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .who b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+    .who small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+    .bar { height: 7px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; min-width: 90px; }
+    .bar > i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width .4s; }
+    .bar.full > i { background: var(--ok); }
+    .progress { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+    .progress small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .copybox { display: flex; align-items: stretch; gap: 6px; }
+    .copybox code { flex: 1; min-width: 0; display: block; background: var(--panel-2); border: 1px solid var(--line); padding: 8px 10px; border-radius: 9px; overflow-wrap: anywhere; font: 12.5px/1.45 ui-monospace, Consolas, monospace; user-select: all; }
+    .thumb { width: 34px; height: 34px; object-fit: cover; border-radius: 7px; border: 1px solid var(--line); vertical-align: middle; }
+    pre.raw { max-height: 360px; overflow: auto; background: var(--panel-2); border: 1px solid var(--line); padding: 10px; border-radius: 9px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0 0; }
+    .empty { padding: 28px 18px; text-align: center; color: var(--muted); }
+    .toast { position: fixed; bottom: 18px; right: 18px; z-index: 50; background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 10px; opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; pointer-events: none; font-weight: 500; }
+    .toast.show { opacity: 1; transform: none; }
+
+    /* Timer */
+    .timer-big { font-size: 64px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.05; }
+    .timer-card .card-b { display: flex; flex-direction: column; gap: 14px; }
+
+    /* Queue / feed */
+    .feed > div { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+    .feed > div:last-child { border-bottom: 0; }
+    .feed .grow { flex: 1; min-width: 0; }
+    .feed .grow b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+
+    /* Generator overlay */
+    .gen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; }
+    .gen > .form { align-content: start; }
+    .gen-out { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .dims { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); }
+    .dims b { font-size: 18px; font-variant-numeric: tabular-nums; color: var(--accent); }
+    .preview { position: relative; border-radius: 10px; border: 1px solid var(--line); overflow: hidden;
+      background: #2b2d36 repeating-conic-gradient(#30323c 0 25%, #272930 0 50%) 0 0 / 20px 20px; }
+    .preview iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: transparent; }
+    .preview .outline { position: absolute; left: 0; top: 0; outline: 1px dashed rgba(255, 255, 255, .45); outline-offset: -1px; pointer-events: none; transform-origin: 0 0; }
+
+    @media (max-width: 1100px) { .g-2-1, .gen { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+      .side { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .brand { padding: 0 8px 0 0; }
+      .brand span:last-child, .nav-label { display: none; }
+      .nav { display: flex; gap: 2px; }
+      .nav a { white-space: nowrap; }
+      .side-foot { margin: 0 0 0 auto; padding: 0; border: 0; flex-direction: row; }
+      .side-foot .side-btn span { display: none; }
+      .topbar { top: 0; padding: 10px 16px; }
+      .page { padding: 18px 16px 40px; }
+      .g-1-1 { grid-template-columns: 1fr; }
+      .statbar { border-radius: 14px; }
+      .statbar .st + .st { border-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.2c2.1.7 3.5 2.6 3.5 5.8"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="6.5" width="12" height="15" rx="2"/><path d="M8 3.5h10a2 2 0 0 1 2 2V18"/><path d="m9 11 1 2.2 2.3.3-1.7 1.6.4 2.4L9 16.4l-2 1.1.4-2.4-1.7-1.6 2.3-.3z"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5M12 2.5V6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="m9 8-4 4 4 4M5 12h10"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.9-2.8 2.1 0 2.9 5.8 1.4 5.8 4.2 0 1.2-1.2 2.1-2.9 2.1-1.3 0-2.4-.6-2.9-1.5M12 6v1.8M12 16.2V18"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7.3 4.5 4.5 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></symbol>
+  </svg>
+
+  <div class="app">
+    <aside class="side">
+      <div class="brand"><span class="logo">🃏</span><span>Donothon Brewek</span></div>
+      <nav class="nav">
+        <div class="nav-label">Live</div>
+        <a href="#overview" data-nav="overview"><svg class="i"><use href="#i-home"/></svg>Ringkasan</a>
+        <a href="#donors" data-nav="donors"><svg class="i"><use href="#i-users"/></svg>Donatur <span class="count" id="navDonors">0</span></a>
+        <a href="#history" data-nav="history"><svg class="i"><use href="#i-list"/></svg>Riwayat</a>
+        <a href="#simulate" data-nav="simulate"><svg class="i"><use href="#i-play"/></svg>Simulasi</a>
+        <div class="nav-label">Pengaturan</div>
+        <a href="#brewek" data-nav="brewek"><svg class="i"><use href="#i-cards"/></svg>Brewek</a>
+        <a href="#timer" data-nav="timer"><svg class="i"><use href="#i-timer"/></svg>Timer</a>
+        <a href="#webhook" data-nav="webhook"><svg class="i"><use href="#i-link"/></svg>Webhook</a>
+        <a href="#overlay" data-nav="overlay"><svg class="i"><use href="#i-monitor"/></svg>Overlay OBS</a>
+      </nav>
+      <div class="side-foot">
+        <button class="side-btn" id="btnTheme"><svg class="i"><use href="#i-moon"/></svg><span>Mode gelap</span></button>
+        <button class="side-btn" id="btnSignOut" hidden><svg class="i"><use href="#i-out"/></svg><span>Keluar</span></button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <span class="crumb" id="crumb">Ringkasan</span>
+        <span class="spacer"></span>
+        <span id="conn" class="pill bad">Terputus</span>
+        <span id="hookPill" class="pill">Webhook: belum ada</span>
+        <span id="queuePill" class="pill plain" hidden></span>
+      </div>
+
+      <!-- ============ RINGKASAN ============ -->
+      <section class="page" data-page="overview">
+        <div class="page-head">
+          <div>
+            <div class="muted" id="today"></div>
+            <h1 id="greet">Halo!</h1>
+          </div>
+          <div class="row">
+            <a class="btn" href="#simulate"><svg class="i"><use href="#i-play"/></svg>Simulasi</a>
+            <a class="btn" href="#overlay"><svg class="i"><use href="#i-monitor"/></svg>URL OBS</a>
+          </div>
+        </div>
+
+        <div class="statbar">
+          <div class="st"><svg class="i"><use href="#i-timer"/></svg><b id="stAdded">+0:00</b><span>Waktu ditambah</span></div>
+          <div class="st"><svg class="i"><use href="#i-heart"/></svg><b id="stDon">0</b><span>Donasi</span></div>
+          <div class="st"><svg class="i"><use href="#i-coin"/></svg><b id="stAmount">Rp0</b><span>Total</span></div>
+          <div class="st"><svg class="i"><use href="#i-cards"/></svg><b id="stPacks">0</b><span>Pack dibuka</span></div>
+          <div class="st"><svg class="i"><use href="#i-users"/></svg><b id="stDonors">0</b><span>Donatur</span></div>
+        </div>
+
+        <div class="stack">
+          <div class="grid g-2-1">
+            <div class="card timer-card">
+              <div class="card-h">
+                <h2><svg class="i"><use href="#i-timer"/></svg>Timer</h2>
+                <div class="tools"><span class="pill" id="timerStatus">-</span></div>
+              </div>
+              <div class="card-b">
+                <div class="timer-big" id="timer">00:00:00</div>
+                <div class="row">
+                  <button class="primary" id="btnStart"><svg class="i"><use href="#i-play"/></svg>Start</button>
+                  <button id="btnPause">Pause</button>
+                  <button class="danger" id="btnReset">Reset timer</button>
+                  <span class="spacer" style="flex:1"></span>
+                  <div class="seg">
+                    <button data-add="-300">−5m</button><button data-add="-60">−1m</button><button data-add="60">+1m</button><button data-add="300">+5m</button><button data-add="3600">+1j</button>
+                  </div>
+                </div>
+                <div class="row">
+                  <label class="inline muted">Jam <input type="number" id="setH" min="0" value="1" style="width:80px"></label>
+                  <label class="inline muted">Menit <input type="number" id="setM" min="0" max="59" value="0" style="width:80px"></label>
+                  <button id="btnSet">Set</button>
+                  <button id="btnAddCustom">Tambah</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2><svg class="i"><use href="#i-cards"/></svg>Antrean Brewek</h2>
+                <div class="tools"><span class="pill plain" id="queueCount">0</span></div>
+              </div>
+              <div class="card-b flush feed" id="queue"></div>
+              <div class="card-f">
+                <button class="small" id="btnSkip">Skip yang diputar</button>
+                <button class="small danger" id="btnClearQueue">Kosongkan</button>
+                <span class="muted">Bonus kartu tetap masuk.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid g-2-1">
+            <div class="card">
+              <div class="card-h">
+                <h2><svg class="i"><use href="#i-list"/></svg>Donasi terbaru</h2>
+                <div class="tools"><a class="btn small" href="#history">Lihat semua</a></div>
+              </div>
+              <div class="card-b flush tbl-wrap">
+                <table>
+                  <thead><tr><th>Donatur</th><th class="num">Nominal</th><th>Waktu</th><th>Pack</th></tr></thead>
+                  <tbody id="recentRows"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h">
+                <h2><svg class="i"><use href="#i-users"/></svg>Menuju pack berikutnya</h2>
+                <div class="tools"><a class="btn small" href="#donors">Semua donatur</a></div>
+              </div>
+              <div class="card-b flush feed" id="topDonors"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ DONATUR ============ -->
+      <section class="page" data-page="donors" hidden>
+        <div class="page-head">
+          <div>
+            <h1>Donatur</h1>
+            <p>Riwayat donasi per email. Donasi kecil dari email yang sama dijumlahkan sampai cukup untuk membuka booster pack, jadi tetap adil untuk yang donate kecil-kecil.</p>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-b">
+              <div class="note" id="accNote"></div>
+              <div class="row" style="margin-top:12px">
+                <label class="check"><input type="checkbox" id="bwAccumulate"> Jumlahkan donasi per email untuk trigger Brewek</label>
+                <button class="primary small" data-save>Simpan</button>
+              </div>
+              <div class="muted" style="margin-top:8px">Sisa nominal di bawah minimal dibawa ke donasi berikutnya. Kelebihan di atas "maks pack per donasi" tetap hangus seperti biasa. Donasi tanpa email (atau Test Notifikasi) tidak diakumulasi. Data donatur ikut terhapus saat "Reset semua".</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h">
+              <h2><svg class="i"><use href="#i-users"/></svg>Daftar donatur <span class="pill plain" id="donorCount">0</span></h2>
+              <div class="tools">
+                <div class="inline" style="position:relative">
+                  <input id="donorSearch" placeholder="Cari nama / email" style="width:220px;padding-left:32px">
+                  <svg class="i" style="position:absolute;left:9px;color:var(--muted);width:16px"><use href="#i-search"/></svg>
+                </div>
+                <select id="donorSort" style="width:auto">
+                  <option value="recent">Terbaru</option>
+                  <option value="total">Total terbesar</option>
+                  <option value="near">Paling dekat pack</option>
+                  <option value="count">Paling sering</option>
+                </select>
+              </div>
+            </div>
+            <div class="card-b flush tbl-wrap">
+              <table>
+                <thead><tr><th>Donatur</th><th class="num">Donasi</th><th class="num">Total</th><th class="num">Pack</th><th>Progress pack berikutnya</th><th>Terakhir</th><th></th></tr></thead>
+                <tbody id="donorRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ RIWAYAT ============ -->
+      <section class="page" data-page="history" hidden>
+        <div class="page-head">
+          <div><h1>Riwayat donasi</h1><p>30 donasi terakhir, termasuk simulasi dan buka pack manual.</p></div>
+        </div>
+        <div class="card">
+          <div class="card-b flush tbl-wrap">
+            <table>
+              <thead><tr><th>Jam</th><th>Donatur</th><th class="num">Nominal</th><th>Waktu ditambah</th><th>Kartu</th><th>Akumulasi</th></tr></thead>
+              <tbody id="history"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ SIMULASI ============ -->
+      <section class="page" data-page="simulate" hidden>
+        <div class="page-head">
+          <div><h1>Simulasi donasi</h1><p>Memakai parser yang sama dengan webhook Sociabuzz asli: waktu, pack, dan akumulasi email ikut dihitung.</p></div>
+        </div>
+        <div class="grid g-1-1">
+          <div class="card">
+            <div class="card-h"><h2><svg class="i"><use href="#i-play"/></svg>Kirim simulasi</h2></div>
+            <div class="card-b">
+              <div class="form">
+                <label>Nama <input id="simName" value="Penonton Tes"></label>
+                <label>Email (untuk akumulasi) <input id="simEmail" type="email" placeholder="opsional, mis. tes@contoh.com"></label>
+                <label>Nominal <input type="number" id="simAmount" min="0" value="20000"></label>
+                <label>Mata uang
+                  <select id="simCurrency"><option>IDR</option><option>MYR</option><option>USD</option><option>SGD</option></select>
+                </label>
+                <label>Nilai settled (IDR, untuk non-IDR) <input type="number" id="simSettled" min="0" placeholder="opsional"></label>
+                <label>Pesan <input id="simMessage" placeholder="opsional"></label>
+              </div>
+              <div class="err" id="simErr"></div>
+            </div>
+            <div class="card-f">
+              <button class="primary" id="btnSim">Kirim simulasi</button>
+              <button data-sim="5000">Rp5rb</button>
+              <button data-sim="10000">Rp10rb</button>
+              <button data-sim="20000">Rp20rb</button>
+              <button data-sim="60000">Rp60rb</button>
+              <button data-sim="200000">Rp200rb</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><h2><svg class="i"><use href="#i-cards"/></svg>Buka booster pack manual</h2></div>
+            <div class="card-b">
+              <div class="form">
+                <label>Nama <input id="manName" placeholder="nama donatur"></label>
+                <label>Jumlah pack <input type="number" id="manPacks" min="1" max="20" value="1"></label>
+                <label>Rarity <select id="manRarity"><option value="">Acak (sesuai peluang %)</option></select></label>
+                <label class="check" style="align-self:end"><input type="checkbox" id="manCount" checked> Bonus kartu masuk ke timer</label>
+              </div>
+              <p class="muted">Cadangan kalau event Brewek hilang (PC mati, listrik padam, webhook gagal). Hanya menambah pack
+                &amp; bonus kartu, <b>tanpa</b> waktu dasar donasi. Kalau donasinya juga belum masuk sama sekali, pakai
+                <b>Kirim simulasi</b> dengan nominal aslinya. Antrean yang sedang diputar tersimpan otomatis, jadi setelah PC menyala lagi
+                sisa animasi &amp; bonus dilanjutkan tanpa terhitung dua kali.</p>
+              <div class="err" id="manErr"></div>
+            </div>
+            <div class="card-f">
+              <button class="primary" id="btnManual">🎴 Buka pack</button>
+              <button data-man="1">+1 pack</button>
+              <button data-man="3">+3 pack</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ BREWEK ============ -->
+      <section class="page" data-page="brewek" hidden>
+        <div class="page-head">
+          <div><h1>Brewek</h1><p>Booster pack yang dibuka saat donasi mencapai minimal. Setiap kartu memberi bonus waktu sesuai rarity.</p></div>
+          <button class="primary" data-save>Simpan pengaturan</button>
+        </div>
+        <div class="stack">
+          <div class="grid g-1-1">
+            <div class="card">
+              <div class="card-h"><h2><svg class="i"><use href="#i-gear"/></svg>Aturan pack</h2>
+                <div class="tools"><label class="check"><input type="checkbox" id="bwEnabled"> Aktif</label></div></div>
+              <div class="card-b">
+                <div class="form">
+                  <label>Minimal per pack (Rp) <input type="number" id="bwMin" min="1"></label>
+                  <label>Maks pack per donasi <input type="number" id="bwMax" min="1" max="50"></label>
+                  <label>Tulisan di pack <input id="bwLabel" maxlength="24"></label>
+                  <label>Gambar pack (opsional)
+                    <span class="inline">
+                      <img class="thumb" id="packThumb" alt="" hidden>
+                      <input type="file" accept="image/*" id="packFile">
+                      <button class="small danger" id="packClear">×</button>
+                    </span>
+                  </label>
+                </div>
+                <div class="row" style="margin-top:14px">
+                  <label class="inline muted">Kalkulator: donasi Rp <input type="number" id="calcAmount" value="60000" style="width:130px"></label>
+                </div>
+                <div class="muted" id="calcResult" style="margin-top:6px"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h"><h2><svg class="i"><use href="#i-timer"/></svg>Durasi animasi (ms)</h2></div>
+              <div class="card-b">
+                <div class="form">
+                  <label>Pack masuk <input type="number" id="dIntro" min="300"></label>
+                  <label>Build-up / getar <input type="number" id="dBuildup" min="0"></label>
+                  <label>Sobek <input type="number" id="dTear" min="300"></label>
+                  <label>Kartu tampil <input type="number" id="dReveal" min="800"></label>
+                  <label>Ringkasan <input type="number" id="dSummary" min="0"></label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h">
+              <h2><svg class="i"><use href="#i-bolt"/></svg>Opening</h2>
+              <div class="tools"><button class="small" id="btnOpPreview"><svg class="i"><use href="#i-play"/></svg>Lihat preview</button></div>
+            </div>
+            <div class="card-b">
+              <div class="form">
+                <label>Durasi opening (ms, 0 = mati) <input type="number" id="dOpening" min="0" max="8000" step="100"></label>
+                <label>Pilihan teks
+                  <select id="opPreset">
+                    <option value="WILL I GET LUCKY?|OR WILL I GET WRECKED?">Will I get lucky? / Or will I get wrecked?</option>
+                    <option value="WILL IT BE A HIT?|OR WILL IT BE A MISS?">Will it be a hit? / Or will it be a miss?</option>
+                    <option value="WILL I HIT THE JACKPOT?|OR WILL I FLOP?">Will I hit the jackpot? / Or will I flop?</option>
+                    <option value="WILL I GET LUCKY?|OR WILL I GET ZONKED?">Will I get lucky? / Or will I get zonked?</option>
+                    <option value="">Teks sendiri…</option>
+                  </select>
+                </label>
+                <label class="full"><span>Teks (pisahkan baris 1 &amp; 2 dengan <b>|</b>, kata terakhir baris 1 emas, baris 2 merah)</span><input id="opText" maxlength="80"></label>
+                <label><span>Subjudul (<b>{name}</b>, <b>{packs}</b>)</span><input id="opSub" maxlength="80"></label>
+                <label>Suara bawaan
+                  <select id="opSound">
+                    <option value="sing">Nyanyi (synth vokal)</option>
+                    <option value="fanfare">Fanfare</option>
+                    <option value="arcade">Arcade 8-bit</option>
+                    <option value="none">Tanpa suara</option>
+                  </select>
+                </label>
+                <label class="full">File suara sendiri (MP3/WAV/OGG, ≤5 MB, menggantikan suara bawaan)
+                  <span class="inline" style="flex-wrap:wrap">
+                    <input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" id="opFile" style="max-width:280px">
+                    <audio id="opAudio" controls preload="metadata" hidden style="height:34px"></audio>
+                    <button class="small" id="opMatch" hidden>Samakan durasi dengan audio</button>
+                    <button class="small danger" id="opFileClear" hidden>Hapus file</button>
+                  </span>
+                </label>
+              </div>
+              <div class="muted" style="margin-top:10px">Opening diputar <b>sekali per donasi</b> sebelum pack pertama (donasi 3 pack = 1× opening). Waktu bonus kartu ikut mundur sesuai durasi ini. Ide audio dengan lirik: buat di Suno/Udio/ElevenLabs atau rekam sendiri, potong ±3 detik, lalu upload di sini.</div>
+            </div>
+            <div class="card-f"><button class="primary" data-save>Simpan</button></div>
+          </div>
+
+          <div class="card">
+            <div class="card-h">
+              <h2><svg class="i"><use href="#i-cards"/></svg>Rarity <span class="pill" id="pctTotal">0%</span></h2>
+              <div class="tools">
+                <button class="small" id="btnRoll">Tes distribusi (10.000 roll)</button>
+                <button class="small" id="btnAddRarity">+ Tambah rarity</button>
+              </div>
+            </div>
+            <div class="card-b flush tbl-wrap">
+              <table class="rarity-tbl">
+                <thead><tr><th>Nama</th><th>Warna</th><th>Peluang %</th><th>Bonus (detik)</th><th></th><th>Gambar kartu</th><th></th></tr></thead>
+                <tbody id="rarityRows"></tbody>
+              </table>
+            </div>
+            <div class="card-f" style="flex-direction:column;align-items:stretch">
+              <div class="warnbox" id="pctWarn" hidden style="margin:0"></div>
+              <div class="muted" id="rollResult"></div>
+              <div class="err" id="saveErr"></div>
+              <div><button class="primary" data-save>Simpan</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ TIMER ============ -->
+      <section class="page" data-page="timer" hidden>
+        <div class="page-head">
+          <div><h1>Timer</h1><p>Berapa waktu yang ditambahkan setiap donasi.</p></div>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-h"><h2><svg class="i"><use href="#i-gear"/></svg>Aturan timer</h2></div>
+            <div class="card-b">
+              <div class="form">
+                <label>Setiap nominal (Rp) <input type="number" id="unitAmount" min="1"></label>
+                <label>Menambah (detik) <input type="number" id="unitSeconds" min="0"></label>
+                <label>Minimal donasi dihitung (Rp) <input type="number" id="minDonation" min="0"></label>
+                <label>Batas maksimal timer (jam, 0 = tanpa batas) <input type="number" id="maxHours" min="0" step="0.5"></label>
+                <label>Judul di overlay timer <input id="title"></label>
+              </div>
+              <div class="note" id="timerPreview" style="margin-top:14px"></div>
+            </div>
+            <div class="card-f"><button class="primary" data-save>Simpan</button></div>
+          </div>
+          <div class="card danger-zone">
+            <div class="card-h"><h2 style="color:var(--bad)">Zona bahaya</h2></div>
+            <div class="card-b">
+              <p class="muted" style="margin:0 0 12px">Mulai donothon baru: timer, statistik, riwayat, antrean, dan data donatur (akumulasi email) dikosongkan.</p>
+              <button class="danger solid" id="btnResetAll">Reset semua</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ WEBHOOK ============ -->
+      <section class="page" data-page="webhook" hidden>
+        <div class="page-head">
+          <div><h1>Webhook Sociabuzz</h1><p>Hubungkan Sociabuzz ke app ini lewat Cloudflare Tunnel.</p></div>
+        </div>
+        <div class="grid g-1-1">
+          <div class="card">
+            <div class="card-h"><h2><svg class="i"><use href="#i-link"/></svg>Koneksi</h2></div>
+            <div class="card-b">
+              <div class="warnbox" id="tokenWarn" hidden>Token webhook belum diisi. Webhook akan menolak semua request sampai token diisi.</div>
+              <div class="row" id="tunnelRow" hidden style="margin-bottom:12px"><span class="muted">Tunnel</span> <span id="tunnelPill" class="pill">-</span></div>
+              <div class="warnbox" id="tunnelWarn" hidden></div>
+              <div class="stack" style="gap:12px">
+                <label class="field">URL publik (Cloudflare Tunnel)
+                  <input id="publicUrl" placeholder="https://xxxx.trycloudflare.com">
+                </label>
+                <div class="field">Pasang URL ini di Sociabuzz → TRIBE → Integrations → Webhook
+                  <div class="copybox"><code id="webhookUrl"></code><button class="small" data-copy="webhookUrl" title="Salin"><svg class="i"><use href="#i-copy"/></svg></button></div>
+                </div>
+                <label class="field">Token webhook dari dashboard Sociabuzz
+                  <input id="webhookToken" type="password" autocomplete="off" placeholder="tempel token di sini">
+                </label>
+                <label class="check"><input type="checkbox" id="requireToken"> Wajib token (disarankan)</label>
+                <label class="check"><input type="checkbox" id="countTest"> "Test Notifikasi" ikut menambah waktu</label>
+              </div>
+            </div>
+            <div class="card-f">
+              <button class="primary" data-save>Simpan</button>
+              <button id="btnClearToken" class="danger">Hapus token</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h2><svg class="i"><use href="#i-list"/></svg>Request terakhir</h2>
+              <div class="tools"><button class="small" id="btnRawLog">Lihat payload</button></div></div>
+            <div class="card-b">
+              <div id="lastHook" class="muted"></div>
+              <pre class="raw" id="rawLog" hidden></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ OVERLAY OBS ============ -->
+      <section class="page" data-page="overlay" hidden>
+        <div class="page-head">
+          <div><h1>Overlay OBS</h1><p>Atur tampilan, lalu salin URL dan ukuran Browser Source. Ukuran dihitung dari tampilan sebenarnya, sudah termasuk ruang untuk animasi &amp; glow supaya tidak terpotong.</p></div>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-h"><h2><svg class="i"><use href="#i-timer"/></svg>Overlay timer</h2></div>
+            <div class="card-b gen">
+              <div class="form" id="genTimer">
+                <label>Ukuran angka (px) <input type="number" data-g="size" min="24" max="400" value="96"></label>
+                <label>Font (Google Fonts) <input data-g="font" placeholder="Impact (bawaan)"></label>
+                <label>Warna teks <span class="inline"><input type="color" data-g="color" value="#ffffff"><span class="muted" data-hex="color"></span></span></label>
+                <label>Warna aksen <span class="inline"><input type="color" data-g="accent" value="#ffffff"><span class="muted" data-hex="accent"></span></span></label>
+                <label>Judul
+                  <select data-g="labelMode"><option value="config">Pakai judul dari pengaturan</option><option value="custom">Teks khusus</option><option value="none">Sembunyikan</option></select>
+                </label>
+                <label data-show="labelMode=custom">Teks judul <input data-g="label" placeholder="DONOTHON"></label>
+                <label>Keterangan angka
+                  <select data-g="capsMode"><option value="default">Jam · Menit · Detik</option><option value="custom">Teks khusus</option><option value="none">Sembunyikan</option></select>
+                </label>
+                <label data-show="capsMode=custom">Teks keterangan (pisah koma) <input data-g="caps" placeholder="HOURS,MINUTES,SECONDS"></label>
+                <label>Durasi alert donasi (ms) <input type="number" data-g="alertMs" min="1000" step="500" value="5000"></label>
+                <label>Durasi alert bonus (ms) <input type="number" data-g="bonusMs" min="1000" step="500" value="3000"></label>
+                <label class="check full"><input type="checkbox" data-g="alerts" checked> Tampilkan alert donasi</label>
+                <label class="check full"><input type="checkbox" data-g="bonus" checked> Tampilkan alert bonus kartu</label>
+                <label class="check full"><input type="checkbox" data-g="hours3"> Siapkan ruang jam 3 digit (donothon ≥ 100 jam)</label>
+              </div>
+              <div class="gen-out">
+                <div class="field">URL Browser Source
+                  <div class="copybox"><code id="urlTimer"></code><button class="small primary" data-copy="urlTimer"><svg class="i"><use href="#i-copy"/></svg>Salin</button></div>
+                </div>
+                <div class="dims"><span class="muted">Ukuran Browser Source</span><b id="dimsTimer">…</b><button class="small" data-copy="dimsTimer">Salin</button></div>
+                <div class="preview" id="pvTimer"><iframe title="Preview timer" id="frameTimer"></iframe><div class="outline"></div></div>
+                <div class="row">
+                  <button class="small" data-demo-timer="donation">Tes alert donasi</button>
+                  <button class="small" data-demo-timer="bonus">Tes alert bonus</button>
+                  <span class="muted">Preview saja, tidak mengubah timer. Garis putus-putus = batas Browser Source.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><h2><svg class="i"><use href="#i-cards"/></svg>Overlay Brewek</h2></div>
+            <div class="card-b gen">
+              <div class="form" id="genBrewek">
+                <label>Skala <span class="inline"><input type="range" data-g="scale" min="0.4" max="1.5" step="0.05" value="1"><b data-val="scale" style="min-width:44px"></b></span></label>
+                <label>Font (Google Fonts) <input data-g="font" placeholder="Poppins (bawaan)"></label>
+                <label>Warna pack A <span class="inline"><input type="color" data-g="packA" value="#ff4d6d"><span class="muted" data-hex="packA"></span></span></label>
+                <label>Warna pack B <span class="inline"><input type="color" data-g="packB" value="#7a2cff"><span class="muted" data-hex="packB"></span></span></label>
+                <label class="check full"><input type="checkbox" data-g="sound" checked> Suara efek</label>
+                <label data-show="sound=1">Volume <span class="inline"><input type="range" data-g="volume" min="0" max="1" step="0.05" value="0.6"><b data-val="volume" style="min-width:44px"></b></span></label>
+                <div class="muted full">Untuk suara di OBS: centang <b>Control audio via OBS</b> di properti Browser Source.</div>
+              </div>
+              <div class="gen-out">
+                <div class="field">URL Browser Source
+                  <div class="copybox"><code id="urlBrewek"></code><button class="small primary" data-copy="urlBrewek"><svg class="i"><use href="#i-copy"/></svg>Salin</button></div>
+                </div>
+                <div class="dims"><span class="muted">Ukuran Browser Source</span><b id="dimsBrewek">…</b><button class="small" data-copy="dimsBrewek">Salin</button></div>
+                <div class="preview" id="pvBrewek"><iframe title="Preview Brewek" id="frameBrewek"></iframe><div class="outline"></div></div>
+                <div class="row">
+                  <button class="small" data-demo-brewek="1">Putar contoh 1 pack</button>
+                  <button class="small" data-demo-brewek="3">Putar contoh 3 pack</button>
+                  <button class="small" data-demo-brewek="top">Contoh rarity tertinggi</button>
+                  <label class="check" style="font-size:13px"><input type="checkbox" id="pvSound"> Bunyikan preview</label>
+                  <span class="muted">Preview tidak mengubah timer.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script src="js/ws-client.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const D = Donothon;
+    let current = null;
+    let cfg = null;
+    let rarities = [];
+    let donorData = { donors: [], minAmount: 0, accumulate: true, enabled: true };
+
+    function toast(msg) {
+      $('toast').textContent = msg;
+      $('toast').classList.add('show');
+      clearTimeout(toast.t);
+      toast.t = setTimeout(() => $('toast').classList.remove('show'), 2200);
+    }
+
+    async function api(path, body) {
+      const res = await fetch(path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (res.status === 401) {
+        location.href = '/login.html';
+        throw new Error('Belum login');
+      }
+      const json = await res.json();
+      if (json && json.ok === false) throw new Error(json.error || 'Gagal');
+      return json;
+    }
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtTime = (ts) => new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const fmtShort = (ts) => {
+      const d = new Date(ts);
+      const sameDay = d.toDateString() === new Date().toDateString();
+      return sameDay ? d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        : d.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    };
+    const AVATAR_COLORS = ['#2f6bff', '#e5484d', '#16a05a', '#b05cff', '#f08c00', '#0ea5b7', '#d6409f', '#5b6b8c'];
+    function avatar(name, seed) {
+      let h = 0;
+      for (const ch of String(seed || name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      const initials = String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+      return `<span class="avatar" style="background:${AVATAR_COLORS[h % AVATAR_COLORS.length]}">${esc(initials)}</span>`;
+    }
+
+    // --- Navigasi --------------------------------------------------------------
+    const PAGES = { overview: 'Ringkasan', donors: 'Donatur', history: 'Riwayat', simulate: 'Simulasi', brewek: 'Brewek', timer: 'Timer', webhook: 'Webhook', overlay: 'Overlay OBS' };
+    function route() {
+      const page = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'overview';
+      document.querySelectorAll('[data-page]').forEach((p) => { p.hidden = p.dataset.page !== page; });
+      document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === page));
+      $('crumb').textContent = PAGES[page];
+      if (page === 'donors') loadDonors();
+      if (page === 'overlay') Gen.activate();
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', route);
+
+    function setTheme(t) {
+      document.documentElement.dataset.theme = t;
+      localStorage.setItem('db-theme', t);
+      $('btnTheme').querySelector('span').textContent = t === 'dark' ? 'Mode terang' : 'Mode gelap';
+    }
+    $('btnTheme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    setTheme(document.documentElement.dataset.theme);
+
+    function renderGreeting() {
+      const now = new Date();
+      const h = now.getHours();
+      const part = h < 4 ? 'malam' : h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam';
+      $('greet').textContent = `Selamat ${part}!`;
+      $('today').textContent = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    renderGreeting();
+    setInterval(renderGreeting, 60000);
+
+    // --- Timer --------------------------------------------------------------
+    function renderTimer() {
+      if (current) {
+        const ms = D.remainingMs(current);
+        $('timer').textContent = D.formatTime(ms);
+        const st = current.running ? ['ok', 'Berjalan'] : ms > 0 ? ['warn', 'Pause'] : ['', 'Berhenti / habis'];
+        const pill = $('timerStatus');
+        if (pill.textContent !== st[1]) {
+          pill.className = `pill ${st[0]}`;
+          pill.textContent = st[1];
+        }
+      }
+      requestAnimationFrame(renderTimer);
+    }
+    requestAnimationFrame(renderTimer);
+
+    $('btnStart').onclick = () => api('/api/timer/start', {});
+    $('btnPause').onclick = () => api('/api/timer/pause', {});
+    $('btnReset').onclick = () => confirm('Reset timer ke 0?') && api('/api/timer/reset', {});
+    document.querySelectorAll('[data-add]').forEach((b) => {
+      b.onclick = () => api('/api/timer/add', { seconds: Number(b.dataset.add) });
+    });
+    const hmSeconds = () => (Number($('setH').value) || 0) * 3600 + (Number($('setM').value) || 0) * 60;
+    $('btnSet').onclick = () => api('/api/timer/set', { seconds: hmSeconds() });
+    $('btnAddCustom').onclick = () => api('/api/timer/add', { seconds: hmSeconds() });
+    $('btnResetAll').onclick = () => confirm('Reset timer, statistik, riwayat, antrean, dan data donatur?') && api('/api/reset-all', {});
+
+    // --- State: statistik, antrean, riwayat ------------------------------------
+    function amountLabel(h) {
+      return h.manual ? 'Brewek manual' : h.amountIDR ? D.formatRupiah(h.amountIDR) : `${h.amount} ${esc(h.currency)}`;
+    }
+    function tagsFor(h) {
+      return [h.test ? '<span class="pill warn plain">TEST</span>' : '', h.simulated ? '<span class="pill plain">simulasi</span>' : '', h.manual ? '<span class="pill plain">manual</span>' : ''].join(' ');
+    }
+    function cardsFor(h) {
+      return h.cards.map((c) => `<span class="chip" style="background:${esc(c.color)}">${esc(c.name)} ${D.formatAdded(c.bonusSec)}</span>`).join('');
+    }
+    function accumulationFor(h) {
+      if (!h.accumulated) return '<span class="muted">-</span>';
+      const min = cfg ? cfg.brewek.minAmount : 0;
+      const used = h.carryBefore ? `sisa ${D.formatRupiah(h.carryBefore)} + ` : '';
+      return `<span class="muted">${used}${D.formatRupiah(h.amountIDR)} → sisa ${D.formatRupiah(h.carryAfter)}${min ? ` / ${D.formatRupiah(min)}` : ''}</span>`;
+    }
+
+    function renderState(s) {
+      $('stDon').textContent = s.totals.donations;
+      $('stAmount').textContent = D.formatRupiah(s.totals.amount);
+      $('stPacks').textContent = s.totals.packs;
+      $('stAdded').textContent = D.formatAdded(s.totals.addedSec);
+      $('stDonors').textContent = s.donorCount || 0;
+      $('navDonors').textContent = s.donorCount || 0;
+
+      $('queueCount').textContent = s.queue.length;
+      $('queuePill').hidden = !s.queue.length;
+      $('queuePill').textContent = `🎴 ${s.queue.length} di antrean`;
+      $('queue').innerHTML = s.queue.length
+        ? s.queue.map((e) => `<div>${avatar(e.name)}<div class="grow"><b>${esc(e.name)}</b><span class="muted">${e.packs} pack</span></div>`
+          + `${e.playing ? '<span class="pill ok">Diputar</span>' : '<span class="pill">Menunggu</span>'}</div>`).join('')
+        : '<div class="empty" style="display:block">Antrean kosong</div>';
+
+      $('recentRows').innerHTML = s.history.length
+        ? s.history.slice(0, 6).map((h) => `<tr>
+            <td><div class="who">${avatar(h.name)}<div><b>${esc(h.name)}</b><small>${fmtTime(h.at)} ${tagsFor(h)}</small></div></div></td>
+            <td class="num">${amountLabel(h)}</td>
+            <td>${h.counted ? D.formatAdded(h.baseSec + h.bonusSec) : '<span class="muted">tidak dihitung</span>'}</td>
+            <td>${h.cards.length ? `<span class="pill info plain">${h.cards.length} pack</span>` : h.accumulated && h.carryAfter ? '<span class="pill plain">dikumpulkan</span>' : '<span class="muted">-</span>'}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="4" class="empty">Belum ada donasi</td></tr>';
+
+      $('history').innerHTML = s.history.length
+        ? s.history.map((h) => {
+          const added = h.manual && h.counted ? `bonus ${D.formatAdded(h.bonusSec)}` : h.counted ? `${D.formatAdded(h.baseSec)}${h.bonusSec ? ` + bonus ${D.formatAdded(h.bonusSec)}` : ''}` : '<span class="muted">tidak dihitung</span>';
+          return `<tr>
+            <td class="muted">${fmtTime(h.at)}</td>
+            <td><div class="who">${avatar(h.name)}<div><b>${esc(h.name)}</b>${h.message ? `<small>“${esc(h.message)}”</small>` : ''}</div></div> ${tagsFor(h)}</td>
+            <td class="num">${amountLabel(h)}</td>
+            <td>${added}</td>
+            <td>${cardsFor(h) || '<span class="muted">-</span>'}</td>
+            <td>${accumulationFor(h)}</td>
+          </tr>`;
+        }).join('')
+        : '<tr><td colspan="6" class="empty">Belum ada donasi</td></tr>';
+
+      const w = s.lastWebhook;
+      const pill = $('hookPill');
+      if (!w) {
+        pill.className = 'pill';
+        pill.textContent = 'Webhook: belum ada';
+        $('lastHook').textContent = 'Belum ada request webhook masuk.';
+      } else if (w.ok) {
+        pill.className = 'pill ok';
+        pill.textContent = `Webhook OK ${fmtTime(w.at)}`;
+        $('lastHook').textContent = `Terakhir: ${fmtTime(w.at)} · ${w.name} ${D.formatRupiah(w.amountIDR)}${w.test ? ' (TEST)' : ''} · token via ${w.tokenVia || '-'}`;
+      } else {
+        pill.className = 'pill bad';
+        pill.textContent = `Webhook ditolak ${fmtTime(w.at)}`;
+        $('lastHook').textContent = `Terakhir ditolak: ${w.reason}`;
+      }
+      scheduleDonors();
+    }
+
+    // --- Donatur ------------------------------------------------------------------
+    const openDonors = new Set();
+    function scheduleDonors() {
+      clearTimeout(scheduleDonors.t);
+      scheduleDonors.t = setTimeout(loadDonors, 400);
+    }
+    async function loadDonors() {
+      try {
+        donorData = await api('/api/donors');
+        renderDonors();
+      } catch {
+        // belum login / server mati: dicoba lagi saat state berikutnya
+      }
+    }
+    function progressFor(d) {
+      const min = donorData.minAmount || 1;
+      const pct = Math.min(100, Math.round((d.carry / min) * 100));
+      return `<div class="progress"><div class="bar"><i style="width:${pct}%"></i></div>`
+        + `<small>${D.formatRupiah(d.carry)} / ${D.formatRupiah(min)} · kurang ${D.formatRupiah(Math.max(0, min - d.carry))}</small></div>`;
+    }
+    function renderDonors() {
+      const min = donorData.minAmount;
+      const ex = Math.ceil(min / 10000) * 10000 > min ? min / 5 : 10000;
+      $('accNote').innerHTML = !donorData.enabled
+        ? 'Brewek sedang <b>nonaktif</b>. Riwayat donatur tetap dicatat.'
+        : donorData.accumulate
+          ? `Minimal 1 pack: <b>${D.formatRupiah(min)}</b>. Contoh: ${Math.ceil(min / ex)}× donasi ${D.formatRupiah(ex)} dengan email yang sama = <b>1 pack</b>.`
+          : `Akumulasi <b>mati</b>: setiap donasi dihitung sendiri-sendiri (minimal ${D.formatRupiah(min)} per donasi).`;
+
+      const q = $('donorSearch').value.trim().toLowerCase();
+      const sort = $('donorSort').value;
+      let list = donorData.donors.filter((d) => !q || d.name.toLowerCase().includes(q) || d.email.includes(q));
+      const by = {
+        recent: (a, b) => b.lastAt - a.lastAt,
+        total: (a, b) => b.total - a.total,
+        near: (a, b) => b.carry - a.carry,
+        count: (a, b) => b.count - a.count,
+      }[sort];
+      list = list.slice().sort(by);
+      $('donorCount').textContent = donorData.donors.length;
+
+      $('donorRows').innerHTML = list.length
+        ? list.map((d) => {
+          const open = openDonors.has(d.email);
+          const rows = `<tr data-email="${esc(d.email)}">
+            <td><div class="who">${avatar(d.name, d.email)}<div><b>${esc(d.name)}</b><small>${esc(d.email)}</small></div></div></td>
+            <td class="num">${d.count}×</td>
+            <td class="num"><b>${D.formatRupiah(d.total)}</b></td>
+            <td class="num">${d.packs}</td>
+            <td>${donorData.accumulate ? progressFor(d) : '<span class="muted">akumulasi mati</span>'}</td>
+            <td class="muted">${fmtShort(d.lastAt)}</td>
+            <td style="white-space:nowrap;text-align:right">
+              <button class="small ghost" data-act="toggle">${open ? 'Tutup' : 'Detail'}</button>
+              ${d.carry ? '<button class="small ghost" data-act="carry" title="Nolkan sisa nominal">Reset sisa</button>' : ''}
+              <button class="small ghost danger" data-act="del" title="Hapus donatur">×</button>
+            </td></tr>`;
+          const detail = open ? `<tr class="detail"><td colspan="7"><div class="detail-list">${d.donations.map((x) => `<div>
+              <span class="muted" style="min-width:110px">${fmtShort(x.at)}</span>
+              <b style="min-width:100px">${D.formatRupiah(x.amountIDR)}</b>
+              <span style="min-width:70px">${x.packs ? `🎴 ${x.packs} pack` : '<span class="muted">0 pack</span>'}</span>
+              <span class="muted">sisa ${D.formatRupiah(x.carryBefore)} → ${D.formatRupiah(x.carryAfter)}</span>
+              ${x.simulated ? '<span class="pill plain">simulasi</span>' : ''}</div>`).join('')}</div></td></tr>` : '';
+          return rows + detail;
+        }).join('')
+        : `<tr><td colspan="7" class="empty">${donorData.donors.length ? 'Tidak ada yang cocok' : 'Belum ada donatur dengan email. Donatur muncul di sini setelah donasi masuk (email dari Sociabuzz).'}</td></tr>`;
+
+      // Ringkasan: donatur yang paling dekat ke pack berikutnya.
+      const near = donorData.donors.filter((d) => d.carry > 0).sort((a, b) => b.carry - a.carry).slice(0, 5);
+      $('topDonors').innerHTML = !donorData.accumulate
+        ? '<div class="empty" style="display:block">Akumulasi per email sedang mati.</div>'
+        : near.length
+          ? near.map((d) => `<div>${avatar(d.name, d.email)}<div class="grow"><b>${esc(d.name)}</b>${progressFor(d)}</div></div>`).join('')
+          : '<div class="empty" style="display:block">Belum ada donatur yang sedang mengumpulkan.</div>';
+    }
+    $('donorSearch').oninput = renderDonors;
+    $('donorSort').onchange = renderDonors;
+    $('donorRows').onclick = async (e) => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const email = btn.closest('tr').dataset.email;
+      if (btn.dataset.act === 'toggle') {
+        if (openDonors.has(email)) openDonors.delete(email); else openDonors.add(email);
+        renderDonors();
+      } else if (btn.dataset.act === 'carry') {
+        if (!confirm(`Nolkan sisa nominal ${email}? Donasi berikutnya mulai dari 0.`)) return;
+        await api('/api/donors/reset-carry', { email });
+        loadDonors();
+      } else if (btn.dataset.act === 'del') {
+        if (!confirm(`Hapus data donatur ${email}? Total & sisa nominalnya hilang (riwayat donasi tetap ada).`)) return;
+        await api('/api/donors/delete', { email });
+        loadDonors();
+      }
+    };
+
+    // --- Buka pack manual -------------------------------------------------------
+    function fillManualRarities(c) {
+      const sel = $('manRarity');
+      const keep = sel.value;
+      sel.replaceChildren(new Option('Acak (sesuai peluang %)', ''),
+        ...c.brewek.rarities.map((r) => new Option(`${r.name} (${r.percent}% · ${D.formatAdded(r.bonusSec)})`, r.key)));
+      if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    }
+    async function openManual(packs) {
+      $('manErr').textContent = '';
+      const name = $('manName').value.trim() || 'Brewek manual';
+      const rarity = $('manRarity').value;
+      const label = rarity ? $('manRarity').selectedOptions[0].textContent : 'rarity acak';
+      const count = $('manCount').checked;
+      if (!confirm(`Buka ${packs} pack untuk "${name}" (${label})?${count ? '' : '\nBonus TIDAK masuk ke timer.'}`)) return;
+      try {
+        await api('/api/brewek/manual', { name, packs, rarity, countBonus: count });
+        toast(`${packs} pack masuk antrean`);
+      } catch (e) {
+        $('manErr').textContent = e.message;
+      }
+    }
+    $('btnManual').onclick = () => openManual(Number($('manPacks').value) || 1);
+    document.querySelectorAll('[data-man]').forEach((b) => { b.onclick = () => openManual(Number(b.dataset.man)); });
+
+    $('btnSkip').onclick = () => api('/api/brewek/skip', {});
+    $('btnClearQueue').onclick = () => confirm('Kosongkan antrean? Bonus kartu tetap dimasukkan ke timer.') && api('/api/brewek/clear', {});
+
+    // --- Simulasi --------------------------------------------------------------
+    async function simulate(amount) {
+      $('simErr').textContent = '';
+      try {
+        const res = await api('/api/simulate', {
+          name: $('simName').value,
+          email: $('simEmail').value.trim(),
+          amount,
+          currency: $('simCurrency').value,
+          amountSettled: $('simSettled').value,
+          message: $('simMessage').value,
+        });
+        const e = res.entry;
+        toast(e.cards.length ? `Simulasi terkirim · ${e.cards.length} pack`
+          : e.accumulated ? `Simulasi terkirim · dikumpulkan ${D.formatRupiah(e.carryAfter)}` : 'Simulasi terkirim');
+      } catch (err) {
+        $('simErr').textContent = err.message;
+      }
+    }
+    $('btnSim').onclick = () => simulate(Number($('simAmount').value));
+    document.querySelectorAll('[data-sim]').forEach((b) => {
+      b.onclick = () => {
+        $('simCurrency').value = 'IDR';
+        $('simSettled').value = '';
+        simulate(Number(b.dataset.sim));
+      };
+    });
+
+    // --- Pengaturan ------------------------------------------------------------
+    // Status Cloudflare Tunnel yang dijalankan app (TUNNEL / TUNNEL_TOKEN di .env).
+    let tunnelState = { mode: 'off' };
+    function renderTunnel(t) {
+      tunnelState = t;
+      $('tunnelRow').hidden = t.mode === 'off';
+      const pill = $('tunnelPill');
+      pill.className = `pill ${t.running ? 'ok' : t.error ? 'bad' : 'warn'}`;
+      pill.textContent = t.running
+        ? `${t.mode === 'named' ? 'Named tunnel' : 'Quick tunnel'} aktif${t.url ? ` · ${t.url}` : ''}`
+        : t.error ? 'Error' : 'Menghubungkan…';
+      const warn = t.error || (t.mode === 'quick' && t.running
+        ? 'Quick tunnel: URL ini berganti setiap app dijalankan ulang. Jangan lupa ganti URL webhook di Sociabuzz, atau pakai named tunnel (TUNNEL_TOKEN) supaya URL tetap.'
+        : '');
+      $('tunnelWarn').textContent = warn;
+      $('tunnelWarn').hidden = !warn;
+      renderWebhookUrl();
+    }
+
+    function webhookUrl() {
+      const quick = tunnelState.mode === 'quick' && tunnelState.url;
+      const base = (quick || $('publicUrl').value.trim() || location.origin).replace(/\/+$/, '');
+      return `${base}/webhook/sociabuzz`;
+    }
+    function renderWebhookUrl() {
+      $('webhookUrl').textContent = webhookUrl();
+    }
+    $('publicUrl').oninput = renderWebhookUrl;
+
+    function fillForm(c) {
+      cfg = c;
+      fillManualRarities(c);
+      $('publicUrl').value = c.publicUrl;
+      $('webhookToken').value = '';
+      $('webhookToken').placeholder = c.hasWebhookToken ? '•••••• (tersimpan, isi untuk mengganti)' : 'tempel token di sini';
+      $('tokenWarn').hidden = c.hasWebhookToken || !c.requireToken;
+      $('requireToken').checked = c.requireToken;
+      $('countTest').checked = c.countTestNotifications;
+      $('unitAmount').value = c.timer.unitAmount;
+      $('unitSeconds').value = c.timer.unitSeconds;
+      $('minDonation').value = c.timer.minDonation;
+      $('maxHours').value = Math.round((c.timer.maxDurationSec / 3600) * 100) / 100;
+      $('title').value = c.title;
+      $('bwEnabled').checked = c.brewek.enabled;
+      $('bwAccumulate').checked = c.brewek.accumulateByEmail;
+      $('bwMin').value = c.brewek.minAmount;
+      $('bwMax').value = c.brewek.maxPacksPerDonation;
+      $('bwLabel').value = c.brewek.packLabel;
+      setPackImage(c.brewek.packImage);
+      $('dIntro').value = c.brewek.durations.intro;
+      $('dBuildup').value = c.brewek.durations.buildup;
+      $('dTear').value = c.brewek.durations.tear;
+      $('dReveal').value = c.brewek.durations.reveal;
+      $('dSummary').value = c.brewek.durations.summary;
+      $('dOpening').value = c.brewek.durations.opening;
+      $('opText').value = c.brewek.opening.text;
+      $('opSub').value = c.brewek.opening.subtitle;
+      $('opSound').value = c.brewek.opening.sound;
+      syncOpPreset();
+      setOpeningSound(c.brewek.opening.soundFile);
+      rarities = c.brewek.rarities.map((r) => ({ ...r }));
+      renderRarities();
+      renderWebhookUrl();
+      renderPreview();
+      loadDonors();
+    }
+
+    let packImage = '';
+    function setPackImage(url) {
+      packImage = url || '';
+      $('packThumb').src = packImage;
+      $('packThumb').hidden = !packImage;
+    }
+
+    // --- Opening ---------------------------------------------------------------------
+    let openingSound = '';
+    function setOpeningSound(url) {
+      openingSound = url || '';
+      const a = $('opAudio');
+      if (openingSound) a.src = openingSound; else a.removeAttribute('src');
+      a.hidden = !openingSound;
+      $('opMatch').hidden = !openingSound;
+      $('opFileClear').hidden = !openingSound;
+      $('opSound').disabled = Boolean(openingSound);
+    }
+    function syncOpPreset() {
+      const sel = $('opPreset');
+      sel.value = [...sel.options].some((o) => o.value && o.value === $('opText').value) ? $('opText').value : '';
+    }
+    $('opPreset').onchange = () => {
+      if ($('opPreset').value) $('opText').value = $('opPreset').value;
+      else $('opText').focus();
+    };
+    $('opText').oninput = syncOpPreset;
+    $('opFile').onchange = async (e) => {
+      const url = await uploadFile(e.target.files[0]);
+      if (url) setOpeningSound(url);
+      e.target.value = '';
+    };
+    $('opFileClear').onclick = () => setOpeningSound('');
+    // Durasi opening = panjang audio + waktu teks menghilang.
+    $('opMatch').onclick = () => {
+      const a = $('opAudio');
+      const apply = () => {
+        if (!Number.isFinite(a.duration)) return toast('Durasi audio belum terbaca');
+        $('dOpening').value = Math.min(8000, Math.ceil((a.duration * 1000 + 400) / 100) * 100);
+        toast(`Durasi opening ${$('dOpening').value} ms. Klik Simpan.`);
+      };
+      if (a.readyState >= 1) apply(); else a.addEventListener('loadedmetadata', apply, { once: true });
+    };
+    $('btnOpPreview').onclick = () => {
+      location.hash = '#overlay';
+      setTimeout(() => Gen.demo('1'), 1600);
+    };
+
+    function collect() {
+      return {
+        title: $('title').value,
+        publicUrl: $('publicUrl').value,
+        webhookToken: $('webhookToken').value.trim() || undefined,
+        requireToken: $('requireToken').checked,
+        countTestNotifications: $('countTest').checked,
+        timer: {
+          unitAmount: Number($('unitAmount').value),
+          unitSeconds: Number($('unitSeconds').value),
+          minDonation: Number($('minDonation').value),
+          maxDurationSec: Math.round((Number($('maxHours').value) || 0) * 3600),
+        },
+        brewek: {
+          enabled: $('bwEnabled').checked,
+          accumulateByEmail: $('bwAccumulate').checked,
+          minAmount: Number($('bwMin').value),
+          maxPacksPerDonation: Number($('bwMax').value),
+          packLabel: $('bwLabel').value,
+          packImage,
+          opening: {
+            text: $('opText').value,
+            subtitle: $('opSub').value,
+            sound: $('opSound').value,
+            soundFile: openingSound,
+          },
+          durations: {
+            opening: Number($('dOpening').value),
+            intro: Number($('dIntro').value),
+            buildup: Number($('dBuildup').value),
+            tear: Number($('dTear').value),
+            reveal: Number($('dReveal').value),
+            summary: Number($('dSummary').value),
+          },
+          rarities,
+        },
+      };
+    }
+
+    async function save(extra = {}) {
+      $('saveErr').textContent = '';
+      try {
+        const res = await api('/api/config', { ...collect(), ...extra });
+        fillForm(res.config);
+        toast('Pengaturan disimpan');
+      } catch (err) {
+        $('saveErr').textContent = err.message;
+        toast(`Gagal: ${err.message}`);
+      }
+    }
+    document.querySelectorAll('[data-save]').forEach((b) => { b.onclick = () => save(); });
+    $('btnClearToken').onclick = () => confirm('Hapus token webhook?') && save({ clearWebhookToken: true });
+
+    $('btnRawLog').onclick = async () => {
+      const box = $('rawLog');
+      if (!box.hidden) {
+        box.hidden = true;
+        return;
+      }
+      const log = await api('/api/raw-log?limit=10');
+      box.textContent = log.length ? JSON.stringify(log, null, 2) : 'Belum ada payload tercatat.';
+      box.hidden = false;
+    };
+
+    // --- Rarity table ------------------------------------------------------------
+    function renderRarities() {
+      const tbody = $('rarityRows');
+      tbody.replaceChildren(...rarities.map((r, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><input data-k="name" value="${esc(r.name)}" maxlength="40" style="min-width:110px"></td>
+          <td><input type="color" data-k="color" value="${esc(r.color.length === 7 ? r.color : '#9aa4b2')}"></td>
+          <td><input type="number" data-k="percent" value="${r.percent}" min="0" step="0.1" style="width:90px"></td>
+          <td><input type="number" data-k="bonusSec" value="${r.bonusSec}" step="1" style="width:100px"></td>
+          <td class="muted" data-fmt>${D.formatAdded(r.bonusSec)}</td>
+          <td style="white-space:nowrap">
+            <span class="inline">
+              ${r.image ? `<img class="thumb" src="${esc(r.image)}" alt="">` : ''}
+              <input type="file" accept="image/*" data-file style="width:190px">
+              ${r.image ? '<button class="small danger" data-clearimg>×</button>' : ''}
+            </span>
+          </td>
+          <td><button class="small danger ghost" data-del title="Hapus">Hapus</button></td>`;
+        tr.querySelectorAll('[data-k]').forEach((input) => {
+          input.oninput = () => {
+            const k = input.dataset.k;
+            r[k] = input.type === 'number' ? Number(input.value) : input.value;
+            if (k === 'bonusSec') tr.querySelector('[data-fmt]').textContent = D.formatAdded(r.bonusSec || 0);
+            renderPercent();
+            renderPreview();
+          };
+        });
+        tr.querySelector('[data-file]').onchange = async (e) => {
+          const url = await uploadFile(e.target.files[0]);
+          if (url) {
+            r.image = url;
+            renderRarities();
+          }
+        };
+        const clr = tr.querySelector('[data-clearimg]');
+        if (clr) clr.onclick = () => { r.image = ''; renderRarities(); };
+        tr.querySelector('[data-del]').onclick = () => {
+          if (rarities.length <= 1) return toast('Minimal 1 rarity');
+          rarities.splice(i, 1);
+          renderRarities();
+          renderPreview();
+        };
+        return tr;
+      }));
+      renderPercent();
+    }
+
+    function renderPercent() {
+      const total = Math.round(rarities.reduce((s, r) => s + (Number(r.percent) || 0), 0) * 100) / 100;
+      $('pctTotal').textContent = `${total}%`;
+      $('pctTotal').className = `pill ${total === 100 ? 'ok' : 'warn'}`;
+      $('pctWarn').hidden = total === 100;
+      $('pctWarn').textContent = total === 0
+        ? 'Total peluang 0%: tidak ada kartu yang bisa keluar.'
+        : `Total peluang ${total}%, bukan 100%. Peluang tetap jalan sebagai perbandingan (dinormalisasi), tapi sebaiknya dibuat pas 100%.`;
+    }
+
+    $('btnAddRarity').onclick = () => {
+      rarities.push({ key: '', name: `Rarity ${rarities.length + 1}`, color: '#ffffff', percent: 0, bonusSec: 60, image: '' });
+      renderRarities();
+    };
+
+    $('btnRoll').onclick = async () => {
+      await save();
+      const r = await api('/api/debug/roll?n=10000');
+      $('rollResult').textContent = r.results.map((x) => `${x.key}: ${x.actualPercent}% (target ${x.expectedPercent}%)`).join(' · ');
+    };
+
+    // --- Upload gambar / audio ------------------------------------------------------------
+    function uploadFile(file) {
+      if (!file) return Promise.resolve(null);
+      if (file.size > 5 * 1024 * 1024) {
+        toast('File maksimal 5 MB');
+        return Promise.resolve(null);
+      }
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            // Windows kadang memberi tipe kosong/aneh (mis. MP3 tanpa tipe): tebak dari ekstensi file.
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            const byExt = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }[ext];
+            const dataUrl = byExt ? String(reader.result).replace(/^data:[^;,]*/, `data:${byExt}`) : reader.result;
+            const res = await api('/api/upload', { dataUrl });
+            toast('File diupload. Klik Simpan untuk memakai.');
+            resolve(res.url);
+          } catch (err) {
+            toast(`Upload gagal: ${err.message}`);
+            resolve(null);
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    $('packFile').onchange = async (e) => {
+      const url = await uploadFile(e.target.files[0]);
+      if (url) setPackImage(url);
+    };
+    $('packClear').onclick = () => { setPackImage(''); $('packFile').value = ''; };
+
+    // --- Preview perhitungan ------------------------------------------------------
+    function renderPreview() {
+      const unitAmount = Number($('unitAmount').value) || 1;
+      const unitSeconds = Number($('unitSeconds').value) || 0;
+      const minDon = Number($('minDonation').value) || 0;
+      $('timerPreview').innerHTML = `Contoh: donasi <b>Rp25.000</b> → <b>${D.formatAdded(25000 >= minDon ? Math.floor(25000 / unitAmount) * unitSeconds : 0)}</b>`;
+
+      const amt = Number($('calcAmount').value) || 0;
+      const base = amt >= minDon ? Math.floor(amt / unitAmount) * unitSeconds : 0;
+      const bwMin = Number($('bwMin').value) || 1;
+      const packs = $('bwEnabled').checked && amt >= bwMin ? Math.min(Math.floor(amt / bwMin), Number($('bwMax').value) || 1) : 0;
+      const total = rarities.reduce((s, r) => s + (Number(r.percent) || 0), 0);
+      const avgBonus = total ? rarities.reduce((s, r) => s + (Number(r.percent) || 0) * (Number(r.bonusSec) || 0), 0) / total : 0;
+      $('calcResult').textContent = `→ waktu dasar ${D.formatAdded(base)}, ${packs} pack`
+        + (packs ? `, rata-rata bonus ${D.formatAdded(Math.round(avgBonus * packs))}` : '');
+    }
+    ['unitAmount', 'unitSeconds', 'minDonation', 'bwMin', 'bwMax', 'calcAmount'].forEach((id) => { $(id).oninput = renderPreview; });
+    $('bwEnabled').onchange = renderPreview;
+
+    // --- Salin ---------------------------------------------------------------------
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-copy]');
+      if (!btn) return;
+      const text = $(btn.dataset.copy).textContent.trim();
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.append(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      toast('Disalin');
+    });
+
+    // --- Generator URL overlay OBS -------------------------------------------------
+    // Ukuran stage overlay Brewek (lihat css/brewek.css .bw-root) pada skala 1.
+    const BREWEK_BASE = { w: 640, h: 740 };
+    const Gen = (() => {
+      const STORE = 'db-overlay-gen';
+      const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+      const forms = { timer: $('genTimer'), brewek: $('genBrewek') };
+      const sizes = { timer: null };
+      let active = false;
+      const lastSrc = {};
+
+      function read(form) {
+        const v = {};
+        form.querySelectorAll('[data-g]').forEach((el) => {
+          v[el.dataset.g] = el.type === 'checkbox' ? el.checked : el.value.trim();
+        });
+        return v;
+      }
+      function restore() {
+        for (const [key, form] of Object.entries(forms)) {
+          const s = saved[key] || {};
+          form.querySelectorAll('[data-g]').forEach((el) => {
+            if (!(el.dataset.g in s)) return;
+            if (el.type === 'checkbox') el.checked = s[el.dataset.g]; else el.value = s[el.dataset.g];
+          });
+        }
+      }
+
+      function timerParams(v) {
+        const p = new URLSearchParams();
+        if (Number(v.size) && Number(v.size) !== 96) p.set('size', Math.round(Number(v.size)));
+        if (v.font) p.set('font', v.font);
+        if (v.color.toLowerCase() !== '#ffffff') p.set('color', v.color);
+        if (v.accent.toLowerCase() !== '#ffffff') p.set('accent', v.accent);
+        if (v.labelMode === 'none') p.set('label', '');
+        if (v.labelMode === 'custom' && v.label) p.set('label', v.label);
+        if (v.capsMode === 'none') p.set('caps', '');
+        if (v.capsMode === 'custom' && v.caps) p.set('caps', v.caps);
+        if (!v.alerts) p.set('alerts', '0');
+        if (v.alerts && !v.bonus) p.set('bonus', '0');
+        if (v.alerts && Number(v.alertMs) && Number(v.alertMs) !== 5000) p.set('alertMs', Math.round(Number(v.alertMs)));
+        if (v.alerts && v.bonus && Number(v.bonusMs) && Number(v.bonusMs) !== 3000) p.set('bonusMs', Math.round(Number(v.bonusMs)));
+        if (v.hours3) p.set('hours', '3');
+        return p;
+      }
+      function brewekParams(v) {
+        const p = new URLSearchParams();
+        const scale = Number(v.scale) || 1;
+        if (scale !== 1) p.set('scale', scale);
+        if (v.font) p.set('font', v.font);
+        if (v.packA.toLowerCase() !== '#ff4d6d') p.set('packA', v.packA);
+        if (v.packB.toLowerCase() !== '#7a2cff') p.set('packB', v.packB);
+        if (!v.sound) p.set('sound', '0');
+        if (v.sound && Number(v.volume) !== 0.6) p.set('volume', v.volume);
+        return p;
+      }
+      const urlOf = (file, p) => `${location.origin}/${file}${p.toString() ? `?${p.toString().replace(/%2C/g, ',')}` : ''}`;
+
+      // Tampilkan iframe dengan ukuran asli, diperkecil supaya muat di kotak preview.
+      function fit(box, frame, w, h) {
+        const scale = Math.min(1, box.clientWidth / w, 420 / h);
+        const left = `${Math.max(0, Math.floor((box.clientWidth - w * scale) / 2))}px`;
+        frame.width = w;
+        frame.height = h;
+        frame.style.left = left;
+        frame.style.transform = `scale(${scale})`;
+        const outline = box.querySelector('.outline');
+        outline.style.left = left;
+        outline.style.width = `${w}px`;
+        outline.style.height = `${h}px`;
+        outline.style.transform = `scale(${scale})`;
+        box.style.height = `${Math.ceil(h * scale)}px`;
+      }
+      function load(frame, src) {
+        if (lastSrc[frame.id] === src) return;
+        lastSrc[frame.id] = src;
+        frame.src = src;
+      }
+
+      function update() {
+        const vt = read(forms.timer);
+        const vb = read(forms.brewek);
+        localStorage.setItem(STORE, JSON.stringify({ timer: vt, brewek: vb }));
+        for (const [key, v] of [['timer', vt], ['brewek', vb]]) {
+          forms[key].querySelectorAll('[data-show]').forEach((el) => {
+            const [k, want] = el.dataset.show.split('=');
+            el.hidden = String(typeof v[k] === 'boolean' ? Number(v[k]) : v[k]) !== want;
+          });
+          forms[key].querySelectorAll('[data-hex]').forEach((el) => { el.textContent = v[el.dataset.hex]; });
+        }
+        $('genBrewek').querySelector('[data-val=scale]').textContent = `${Math.round(Number(vb.scale) * 100)}%`;
+        $('genBrewek').querySelector('[data-val=volume]').textContent = `${Math.round(Number(vb.volume) * 100)}%`;
+
+        const pt = timerParams(vt);
+        const pb = brewekParams(vb);
+        $('urlTimer').textContent = urlOf('overlay-timer.html', pt);
+        $('urlBrewek').textContent = urlOf('overlay-brewek.html', pb);
+
+        const scale = Number(vb.scale) || 1;
+        const bw = Math.ceil(BREWEK_BASE.w * scale);
+        const bh = Math.ceil(BREWEK_BASE.h * scale);
+        $('dimsBrewek').textContent = `${bw} × ${bh}`;
+        if (!active) return;
+
+        // Preview: tambah preview=1 (ukur & demo) dan matikan suara. Tidak ikut di URL yang disalin.
+        clearTimeout(update.t);
+        update.t = setTimeout(() => {
+          const ptp = new URLSearchParams(pt);
+          ptp.set('preview', '1');
+          if (!sizes.timer) fit($('pvTimer'), $('frameTimer'), 1400, 500);
+          load($('frameTimer'), urlOf('overlay-timer.html', ptp));
+          const pbp = new URLSearchParams(pb);
+          pbp.set('preview', '1');
+          if (!$('pvSound').checked) pbp.set('sound', '0');
+          fit($('pvBrewek'), $('frameBrewek'), bw, bh);
+          load($('frameBrewek'), urlOf('overlay-brewek.html', pbp));
+        }, 350);
+      }
+
+      window.addEventListener('message', (e) => {
+        if (e.origin !== location.origin || !e.data || e.data.type !== 'overlay-size') return;
+        if (e.data.overlay === 'timer' && e.source === $('frameTimer').contentWindow) {
+          sizes.timer = { w: e.data.w, h: e.data.h };
+          $('dimsTimer').textContent = `${e.data.w} × ${e.data.h}`;
+          fit($('pvTimer'), $('frameTimer'), e.data.w, e.data.h);
+        }
+      });
+      window.addEventListener('resize', () => {
+        if (!active) return;
+        if (sizes.timer) fit($('pvTimer'), $('frameTimer'), sizes.timer.w, sizes.timer.h);
+        const f = $('frameBrewek');
+        fit($('pvBrewek'), f, Number(f.width), Number(f.height));
+      });
+
+      document.querySelectorAll('[data-demo-timer]').forEach((b) => {
+        b.onclick = () => $('frameTimer').contentWindow.postMessage({ type: 'demo-alert', kind: b.dataset.demoTimer }, location.origin);
+      });
+
+      // Event contoh untuk preview Brewek, memakai rarity & durasi dari pengaturan.
+      function demoEvent(kind) {
+        if (!cfg) return null;
+        const form = collect().brewek;
+        const rs = form.rarities.filter((r) => r.percent > 0);
+        if (!rs.length) return null;
+        const min = Math.min(...rs.map((r) => r.percent));
+        const fx = (r) => (r.percent === min && rs.some((x) => x.percent > min) ? 3 : r.percent <= 5 ? 2 : r.percent <= 15 ? 1 : 0);
+        const pick = () => {
+          let x = Math.random() * rs.reduce((s, r) => s + r.percent, 0);
+          return rs.find((r) => (x -= r.percent) < 0) || rs[rs.length - 1];
+        };
+        const top = rs.find((r) => r.percent === min);
+        const list = kind === 'top' ? [top] : Array.from({ length: Number(kind) }, pick);
+        return {
+          name: 'Penonton Tes',
+          message: '',
+          amountIDR: 0,
+          dryRun: false,
+          // Pakai isi form saat ini (belum disimpan pun ikut terlihat di preview).
+          packImage: form.packImage,
+          packLabel: form.packLabel,
+          durations: form.durations,
+          opening: form.opening,
+          cards: list.map((r) => ({ key: r.key, name: r.name, color: r.color, bonusSec: r.bonusSec, image: r.image, fx: fx(r) })),
+        };
+      }
+      function demo(kind) {
+        const ev = demoEvent(kind);
+        if (ev) $('frameBrewek').contentWindow.postMessage({ type: 'demo', ev }, location.origin);
+      }
+      document.querySelectorAll('[data-demo-brewek]').forEach((b) => { b.onclick = () => demo(b.dataset.demoBrewek); });
+      $('pvSound').onchange = update;
+
+      restore();
+      Object.values(forms).forEach((f) => f.addEventListener('input', update));
+      update();
+      return {
+        activate() {
+          active = true;
+          update();
+        },
+        demo,
+      };
+    })();
+
+    // --- Koneksi -------------------------------------------------------------------
+    D.connect({
+      open() { $('conn').className = 'pill ok'; $('conn').textContent = 'Terhubung'; },
+      close() { $('conn').className = 'pill bad'; $('conn').textContent = 'Terputus'; },
+      state(s) { current = s; renderState(s); },
+      tunnel: renderTunnel,
+    });
+
+    api('/api/config').then(fillForm).catch((err) => { $('saveErr').textContent = err.message; });
+    api('/api/session').then((s) => {
+      $('btnSignOut').hidden = !s.enabled;
+    }).catch(() => {});
+    $('btnSignOut').onclick = async () => {
+      await fetch('/logout', { method: 'POST' });
+      location.href = '/login.html';
+    };
+    route();
+  </script>
+</body>
+</html>
